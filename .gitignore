@@ -30,7 +30,6 @@ node_modules/
 vendor/
 bower_components/
 jspm_packages/
-packages/
 
 # ------------------------------------------------------------
 # 3. BUILD OUTPUTS & DISTRIBUTIONS
