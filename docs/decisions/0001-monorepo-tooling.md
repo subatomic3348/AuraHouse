@@ -15,8 +15,11 @@ message would mean publishing a package and bumping versions in two places.
   pnpm is fast, saves disk space, and is strict: a package can only import what it
   lists as a dependency. The version is pinned in `package.json` (`packageManager`)
   and installed through Corepack, which ships with Node.
-- **pnpm 10, not 11/12.** pnpm 11+ needs Node 22. We are on Node 20. Revisit when we
-  upgrade Node.
+- **Node 24 (LTS)**, pinned in `.nvmrc` and `engines`. We started on Node 20, but it
+  reached end-of-life in April 2026, and Fastify's dependencies need Node 22 or newer.
+  (Changed 2026-11-27, Phase 0 task 2.)
+- **pnpm 10.** It was chosen while we were on Node 20 (pnpm 11+ needs Node 22). Now
+  that we're on Node 24, we can upgrade to a newer pnpm as its own small step.
 - **TypeScript 6.0, not 7.** TypeScript 7 (the native rewrite) is out, but
   typescript-eslint only supports `<6.1` so far. Revisit when it supports 7.
 - **One shared `tsconfig.base.json`.** Strict settings are written once. Each package

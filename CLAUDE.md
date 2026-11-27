@@ -89,7 +89,8 @@ Gated orgs return **404, not 403**, to non-members, at every layer.
 
 ## Commands
 
-- `corepack enable` then `pnpm install`: one-time setup (Corepack installs the pinned pnpm)
+- `corepack enable`, `pnpm install`, `cp apps/server/.env.example apps/server/.env`:
+  one-time setup (Corepack installs the pinned pnpm)
 - `pnpm dev`: start client and server
 - `pnpm typecheck`: TypeScript check for all packages (must pass before every commit)
 - `pnpm lint`: lint
