@@ -58,7 +58,15 @@ export function StatusPanel() {
         : "Checking…";
 
   return (
-    <section style={{ border: `2px solid ${color}`, borderRadius: 8, padding: 12, maxWidth: 360 }}>
+    <section
+      style={{
+        border: `2px solid ${color}`,
+        borderRadius: 8,
+        padding: 12,
+        maxWidth: 360,
+        background: "white",
+      }}
+    >
       <strong style={{ color }}>● {text}</strong>
       {status.kind === "ok" && (
         <div style={{ marginTop: 4 }}>
