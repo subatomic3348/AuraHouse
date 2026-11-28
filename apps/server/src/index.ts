@@ -1,14 +1,19 @@
-// Server entry point: load config, build the app, start listening.
+// Server entry point: load config, connect the database, build the app, start listening.
 import { config } from "./core/config";
+import { createDb } from "./core/db";
 import { buildApp } from "./core/http";
 
-const app = buildApp(config);
+// Prisma connects lazily: the first query opens a connection. So the server starts even
+// if Postgres is down, and /api/health reports it.
+const db = createDb(config);
+const app = buildApp(config, db);
 
 // On Ctrl+C (SIGINT) or a stop from Docker (SIGTERM), finish open requests, then exit.
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, async () => {
     app.log.info(`${signal} received, shutting down`);
     await app.close();
+    await db.$disconnect();
     process.exit(0);
   });
 }

@@ -1,0 +1,24 @@
+// The database schema: one `model` per table. After changing it, run
+// `pnpm --filter server db:migrate --name <what-changed>` to create and apply a migration.
+// Full data model: docs/architecture.md section 5. Tables are added phase by phase.
+
+// Generates the typed client (TypeScript code) into src/generated/prisma. Git-ignored:
+// it is rebuilt from this file by `prisma generate` (runs automatically after `pnpm install`).
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+// The connection URL lives in prisma.config.ts, not here (Prisma 7).
+datasource db {
+  provider = "postgresql"
+}
+
+// One per real person.
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String
+  displayName  String
+  createdAt    DateTime @default(now())
+}

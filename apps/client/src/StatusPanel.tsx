@@ -1,12 +1,13 @@
-// Shows whether the server answers /api/health, re-checking every 5 seconds.
+// Shows whether the server answers /api/health and whether it can reach the database,
+// re-checking every 5 seconds.
 import { useEffect, useState } from "react";
-import { getHealth } from "./core/api";
+import { getHealth, type HealthResponse } from "./core/api";
 
 const CHECK_EVERY_MS = 5000;
 
 type Status =
   | { kind: "checking" }
-  | { kind: "ok"; checkedAt: Date }
+  | { kind: "ok"; db: HealthResponse["db"]; checkedAt: Date }
   | { kind: "down"; error: string; checkedAt: Date };
 
 export function StatusPanel() {
@@ -21,11 +22,8 @@ export function StatusPanel() {
       try {
         const health = await getHealth();
         if (!active) return;
-        setStatus(
-          health.ok
-            ? { kind: "ok", checkedAt: new Date() }
-            : { kind: "down", error: "server reported not ok", checkedAt: new Date() },
-        );
+        // The server answered, so it is up; whether the database is fine is in health.db.
+        setStatus({ kind: "ok", db: health.db, checkedAt: new Date() });
       } catch (err) {
         if (!active) return;
         const error = err instanceof Error ? err.message : String(err);
@@ -42,7 +40,16 @@ export function StatusPanel() {
     };
   }, []);
 
-  const color = status.kind === "ok" ? "#1a7f37" : status.kind === "down" ? "#cf222e" : "#6e7781";
+  const dbOk = status.kind === "ok" && status.db.ok;
+  // Green = server and database fine, amber = server up but database not, red = server down.
+  const color =
+    status.kind === "ok"
+      ? dbOk
+        ? "#1a7f37"
+        : "#bf8700"
+      : status.kind === "down"
+        ? "#cf222e"
+        : "#6e7781";
   const text =
     status.kind === "ok"
       ? "Server OK"
@@ -53,6 +60,13 @@ export function StatusPanel() {
   return (
     <section style={{ border: `2px solid ${color}`, borderRadius: 8, padding: 12, maxWidth: 360 }}>
       <strong style={{ color }}>● {text}</strong>
+      {status.kind === "ok" && (
+        <div style={{ marginTop: 4 }}>
+          {status.db.ok
+            ? `Database OK · ${status.db.users} ${status.db.users === 1 ? "user" : "users"}`
+            : `Database unreachable: ${status.db.error}`}
+        </div>
+      )}
       {status.kind !== "checking" && (
         <div style={{ fontSize: 12, color: "#6e7781", marginTop: 4 }}>
           Last checked {status.checkedAt.toLocaleTimeString()}

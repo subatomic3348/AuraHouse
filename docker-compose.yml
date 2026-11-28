@@ -1,0 +1,26 @@
+# Local development services. Start with `docker compose up -d`, stop with `docker compose stop`.
+# These credentials are for a database that only exists on your machine. The server reads
+# its connection string from DATABASE_URL in apps/server/.env, which must match them.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: aurahouse
+      POSTGRES_PASSWORD: aurahouse
+      POSTGRES_DB: aurahouse
+    ports:
+      # 127.0.0.1 = reachable only from this computer, not from your network.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Named volume: the data survives `docker compose down` (but not `down -v`).
+      # Postgres 18 keeps its data under /var/lib/postgresql (older versions used .../data).
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # pg_isready asks "does Postgres accept connections yet?"; `docker compose ps` shows the result.
+      test: ["CMD-SHELL", "pg_isready -U aurahouse -d aurahouse"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

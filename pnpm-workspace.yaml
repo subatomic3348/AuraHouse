@@ -1,3 +1,9 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# pnpm 10 skips dependencies' install scripts unless they are listed here.
+# Prisma's scripts download the engine that runs migrations.
+onlyBuiltDependencies:
+  - prisma
+  - "@prisma/engines"
