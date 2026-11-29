@@ -1,9 +1,15 @@
 // Renders the app shell around the features it is given: one full-page 3D canvas with
 // every feature's SceneLayer inside it, and a HUD overlay with every HudLayer on top.
+// It also opens the realtime connection, which delivers messages to the features.
+import { useEffect } from "react";
 import { Canvas } from "@react-three/fiber";
 import type { ClientFeature } from "./feature";
+import { connectNet } from "./net";
 
 export function FeatureHost({ features }: { features: ClientFeature[] }) {
+  // Connect to /rt when the app appears; connectNet returns the cleanup that disconnects.
+  useEffect(() => connectNet(features), [features]);
+
   return (
     <>
       <div style={{ position: "fixed", inset: 0 }}>

@@ -4,9 +4,16 @@ Phase 0 checks that the stack is wired up correctly.
 
 - `SceneLayer` (`DebugScene`): grid floor, a few voxel blocks, lights, orbit camera
   controls and an FPS counter.
-- `HudLayer` (`StatusPanel`): polls `GET /api/debug/health` every 5 s and shows whether
-  the server and the database are up.
+- `HudLayer` (`DebugHud`) shows two panels:
+  - `StatusPanel`: polls `GET /api/debug/health` every 5 s and shows whether the server
+    and the database are up.
+  - `RealtimePanel`: the WebSocket status (from core's `useNetStore`) and a "Send ping"
+    button that shows the round-trip time.
 
 ## Realtime messages
 
-None yet.
+Schemas in `packages/protocol/src/debug.ts`.
+
+- Sends `debug:ping` `{ type, sentAt }` when the button is clicked.
+- Handles `debug:pong` in `onMessage`: round trip = `Date.now() - sentAt`, stored in
+  `store.ts` (`useDebugStore`).
