@@ -23,14 +23,7 @@ export function DebugScene() {
       <directionalLight position={[5, 10, 4]} intensity={1.5} />
 
       {/* Floor: one cell = one voxel; a thicker line every 16 cells = one chunk. */}
-      <Grid
-        infiniteGrid
-        cellSize={1}
-        sectionSize={16}
-        cellColor="#3a4157"
-        sectionColor="#6b7aa6"
-        fadeDistance={60}
-      />
+      <Grid infiniteGrid cellSize={1} sectionSize={16} cellColor="#3a4157" sectionColor="#6b7aa6" fadeDistance={60} />
 
       <Block position={[0, 0.5, 0]} color="#e07a5f" />
       <Block position={[2, 0.5, -1]} color="#81b29a" />

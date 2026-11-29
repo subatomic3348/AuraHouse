@@ -95,6 +95,7 @@ Gated orgs return **404, not 403**, to non-members, at every layer.
 - `pnpm dev`: start client and server
 - `pnpm typecheck`: TypeScript check for all packages (must pass before every commit)
 - `pnpm lint`: lint
+- `pnpm format`: format every file with Prettier (`pnpm format:check` only reports)
 - `docker compose up -d`: start Postgres (`docker compose stop` to stop it)
 - `pnpm --filter server db:migrate`: apply migrations; after editing `schema.prisma`,
   add `--name <what-changed>` to create a new one

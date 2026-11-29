@@ -48,9 +48,7 @@ export function RealtimePanel() {
         <span>{lastRttMs === null ? "No ping yet" : `Round trip: ${lastRttMs} ms`}</span>
       </div>
       {lastPongAt && (
-        <div style={{ fontSize: 12, color: "#6e7781", marginTop: 4 }}>
-          Last pong {lastPongAt.toLocaleTimeString()}
-        </div>
+        <div style={{ fontSize: 12, color: "#6e7781", marginTop: 4 }}>Last pong {lastPongAt.toLocaleTimeString()}</div>
       )}
     </section>
   );

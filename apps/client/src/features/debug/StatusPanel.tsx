@@ -42,20 +42,9 @@ export function StatusPanel() {
 
   const dbOk = status.kind === "ok" && status.db.ok;
   // Green = server and database fine, amber = server up but database not, red = server down.
-  const color =
-    status.kind === "ok"
-      ? dbOk
-        ? "#1a7f37"
-        : "#bf8700"
-      : status.kind === "down"
-        ? "#cf222e"
-        : "#6e7781";
+  const color = status.kind === "ok" ? (dbOk ? "#1a7f37" : "#bf8700") : status.kind === "down" ? "#cf222e" : "#6e7781";
   const text =
-    status.kind === "ok"
-      ? "Server OK"
-      : status.kind === "down"
-        ? `Server unreachable: ${status.error}`
-        : "Checking…";
+    status.kind === "ok" ? "Server OK" : status.kind === "down" ? `Server unreachable: ${status.error}` : "Checking…";
 
   return (
     <section

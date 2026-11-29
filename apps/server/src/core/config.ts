@@ -20,9 +20,7 @@ const configSchema = z.object({
   HOST: z.string().min(1).default("127.0.0.1"),
   // Env vars are always strings; coerce turns "3000" into the number 3000.
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  LOG_LEVEL: z
-    .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
-    .default("info"),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   // Where Postgres is. No default: the server can't do its job without a database.
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   // Largest WebSocket message the server accepts, in bytes. A bigger one closes that

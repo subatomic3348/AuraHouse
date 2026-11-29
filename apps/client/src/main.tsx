@@ -6,7 +6,7 @@ import { App } from "./App";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {
-  throw new Error("index.html is missing <div id=\"root\">");
+  throw new Error('index.html is missing <div id="root">');
 }
 
 createRoot(rootElement).render(

@@ -1,0 +1,9 @@
+# Generated or machine-written files: never reformat these.
+node_modules/
+dist/
+**/generated/
+pnpm-lock.yaml
+apps/server/prisma/migrations/
+docs/guide/
+# Hand-written design doc with wide tables; Prettier would pad every table row.
+docs/architecture.md

@@ -1,4 +1,4 @@
-# 0001: Monorepo tooling (pnpm workspaces, TypeScript, ESLint)
+# 0001: Monorepo tooling (pnpm workspaces, TypeScript, ESLint, Prettier)
 
 Date: 2026-11-27 · Status: accepted
 
@@ -29,11 +29,20 @@ message would mean publishing a package and bumping versions in two places.
   right away.
 - **ESLint 10 + typescript-eslint**, flat config, run once from the root. These are
   only used while developing and never ship to users.
+- **Prettier 3** for formatting (added 2026-11-30, Phase 0 task 9). The two tools split
+  the work: ESLint looks for _bugs_ (unused variables, `any`, unreachable code);
+  Prettier only decides _layout_ (line breaks, quotes, commas) so nobody has to.
+  Settings in `.prettierrc.json` match the style the code already had: double quotes,
+  semicolons, trailing commas, 120-character lines. `.prettierignore` skips generated
+  files, the lockfile, migrations, and `docs/architecture.md` (Prettier would pad its
+  wide tables). No `eslint-config-prettier`: our ESLint presets contain no formatting
+  rules, so the two tools can't disagree.
 
 ## Consequences
 
 - New developers run `corepack enable` once, then `pnpm install`.
 - Adding a package = a folder under `apps/` or `packages/` with a `package.json` and a
   `tsconfig.json` that extends the base.
-- Not chosen: Turborepo/Nx (build caching we don't need at this size), Prettier (can be
-  added later if formatting arguments start).
+- `pnpm format` rewrites files; `pnpm format:check` only reports (use it before a commit).
+  Editors can run Prettier on save with its extension.
+- Not chosen: Turborepo/Nx (build caching we don't need at this size).

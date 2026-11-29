@@ -1,0 +1,889 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AuraHouse · Phase 0 code walkthrough</title>
+<!-- Source of docs/guide/phase-0-walkthrough.pdf. To rebuild the PDF:
+     brave-browser --headless --disable-gpu --no-pdf-header-footer \
+       --print-to-pdf=docs/guide/phase-0-walkthrough.pdf docs/guide/phase-0-walkthrough.html -->
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  :root { --ink: #1d2230; --muted: #5b6374; --line: #d9dde5; --accent: #3d5a98; --code-bg: #f4f5f8; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.5 "Inter", "Segoe UI", system-ui, sans-serif; color: var(--ink); margin: 0; }
+  h1 { font-size: 26pt; margin: 0 0 4pt; letter-spacing: -0.5pt; }
+  h2 { font-size: 16pt; margin: 0 0 8pt; padding-bottom: 4pt; border-bottom: 2px solid var(--accent); color: var(--accent); }
+  h3 { font-size: 11.5pt; margin: 14pt 0 4pt; }
+  h3 code { font-size: 10.5pt; background: none; padding: 0; }
+  p { margin: 0 0 7pt; }
+  ul, ol { margin: 0 0 7pt; padding-left: 18pt; }
+  li { margin-bottom: 2pt; }
+  code { font: 9pt/1.4 "JetBrains Mono", "DejaVu Sans Mono", monospace; background: var(--code-bg); padding: 0 2pt; border-radius: 2pt; }
+  pre { font: 8.3pt/1.42 "JetBrains Mono", "DejaVu Sans Mono", monospace; background: var(--code-bg); border-left: 3px solid var(--accent);
+        padding: 6pt 8pt; margin: 4pt 0 8pt; white-space: pre-wrap; break-inside: avoid; }
+  pre code { background: none; padding: 0; font: inherit; }
+  section { margin-top: 22pt; }
+  section.cover, section.newpage { break-before: page; margin-top: 0; }
+  section.cover { break-before: auto; }
+  h2 { break-after: avoid; } h3 { break-after: avoid; }
+  .lede { color: var(--muted); font-size: 12pt; margin-bottom: 14pt; }
+  .box { border: 1px solid var(--line); border-radius: 4pt; padding: 7pt 10pt; margin: 8pt 0; break-inside: avoid; background: #fafbfc; }
+  .box strong:first-child { color: var(--accent); }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9.5pt; break-inside: avoid; }
+  th, td { text-align: left; vertical-align: top; padding: 4pt 6pt; border-bottom: 1px solid var(--line); }
+  th { background: var(--code-bg); }
+  .toc li { margin-bottom: 3pt; }
+  .file { break-inside: avoid-page; }
+  svg text { font-family: "Inter", "Segoe UI", system-ui, sans-serif; }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <h1>AuraHouse</h1>
+  <p class="lede">Phase 0 code walkthrough · how the codebase works so far, file by file<br>
+  <span class="muted">Written 2026-11-30, at the end of Phase 0 (task 9)</span></p>
+
+  <p>Phase 0 builds the <em>foundations</em>: no avatars, no login, no building yet. What exists is
+  the skeleton every later feature plugs into, plus one small <strong>debug</strong> feature that
+  proves each part works: a 3D test scene, a health check that reaches the database, and a
+  WebSocket ping.</p>
+
+  <p>This guide explains every file in the order data flows through it. Each file gets: what it is
+  for, the important code, and what that code means in plain language.</p>
+
+  <h3>Contents</h3>
+  <ol class="toc">
+    <li>The big picture</li>
+    <li>Monorepo and tooling</li>
+    <li>Shared packages: <code>protocol</code> and <code>shared</code></li>
+    <li>The server core</li>
+    <li>The realtime gateway</li>
+    <li>The server's debug feature</li>
+    <li>The database</li>
+    <li>The client core</li>
+    <li>The client's debug feature</li>
+    <li>Two requests, end to end</li>
+    <li>The rules, and how to add a feature</li>
+  </ol>
+
+  <div class="box"><strong>How to read this.</strong> File paths are relative to the repo root.
+  Code excerpts are trimmed copies of the real files; open the file next to the guide to see
+  everything. Words in <em>italics</em> are explained the first time they appear.</div>
+</section>
+
+<!-- ============================================================ -->
+<section class="newpage">
+  <h2>1 · The big picture</h2>
+
+  <p>AuraHouse has three running pieces while you develop:</p>
+  <ul>
+    <li><strong>The client</strong> (<code>apps/client</code>): a React app the browser loads from
+    Vite's dev server on port 5173. It draws the 3D world and the 2D panels on top.</li>
+    <li><strong>The server</strong> (<code>apps/server</code>): one Node process on port 3000 that
+    answers HTTP requests under <code>/api</code> and holds WebSocket connections on <code>/rt</code>.</li>
+    <li><strong>Postgres</strong>: the database, running in Docker on port 5432.</li>
+  </ul>
+
+  <svg viewBox="0 0 700 250" width="100%" role="img" aria-label="Browser talks to Vite on 5173, which proxies /api and /rt to the Fastify server on 3000, which talks to Postgres on 5432">
+    <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3d5a98"/></marker></defs>
+    <rect x="10" y="70" width="140" height="110" rx="8" fill="#eef2fa" stroke="#3d5a98"/>
+    <text x="80" y="98" text-anchor="middle" font-size="14" font-weight="700">Browser</text>
+    <text x="80" y="120" text-anchor="middle" font-size="11">React + R3F canvas</text>
+    <text x="80" y="136" text-anchor="middle" font-size="11">HUD panels</text>
+    <text x="80" y="160" text-anchor="middle" font-size="10" fill="#5b6374">localhost:5173</text>
+
+    <rect x="200" y="70" width="140" height="110" rx="8" fill="#fff" stroke="#3d5a98"/>
+    <text x="270" y="98" text-anchor="middle" font-size="14" font-weight="700">Vite dev server</text>
+    <text x="270" y="120" text-anchor="middle" font-size="11">serves the app code</text>
+    <text x="270" y="136" text-anchor="middle" font-size="11">proxies /api and /rt</text>
+    <text x="270" y="160" text-anchor="middle" font-size="10" fill="#5b6374">port 5173</text>
+
+    <rect x="390" y="40" width="160" height="170" rx="8" fill="#eef2fa" stroke="#3d5a98"/>
+    <text x="470" y="66" text-anchor="middle" font-size="14" font-weight="700">Node server</text>
+    <rect x="405" y="80" width="130" height="44" rx="5" fill="#fff" stroke="#9aa6c4"/>
+    <text x="470" y="98" text-anchor="middle" font-size="11" font-weight="600">Fastify · HTTP</text>
+    <text x="470" y="114" text-anchor="middle" font-size="10">/api/debug/health</text>
+    <rect x="405" y="132" width="130" height="44" rx="5" fill="#fff" stroke="#9aa6c4"/>
+    <text x="470" y="150" text-anchor="middle" font-size="11" font-weight="600">ws · realtime</text>
+    <text x="470" y="166" text-anchor="middle" font-size="10">/rt  (debug:ping)</text>
+    <text x="470" y="196" text-anchor="middle" font-size="10" fill="#5b6374">port 3000</text>
+
+    <rect x="600" y="85" width="90" height="80" rx="8" fill="#fff" stroke="#3d5a98"/>
+    <text x="645" y="115" text-anchor="middle" font-size="13" font-weight="700">Postgres</text>
+    <text x="645" y="133" text-anchor="middle" font-size="10">in Docker</text>
+    <text x="645" y="150" text-anchor="middle" font-size="10" fill="#5b6374">port 5432</text>
+
+    <line x1="150" y1="125" x2="198" y2="125" stroke="#3d5a98" stroke-width="2" marker-end="url(#arr)" marker-start="url(#arr)"/>
+    <line x1="340" y1="102" x2="403" y2="102" stroke="#3d5a98" stroke-width="2" marker-end="url(#arr)"/>
+    <line x1="340" y1="154" x2="403" y2="154" stroke="#3d5a98" stroke-width="2" marker-end="url(#arr)" marker-start="url(#arr)"/>
+    <line x1="535" y1="102" x2="598" y2="115" stroke="#3d5a98" stroke-width="2" marker-end="url(#arr)"/>
+    <text x="370" y="96" text-anchor="middle" font-size="9">HTTP</text>
+    <text x="370" y="148" text-anchor="middle" font-size="9">WS</text>
+    <text x="566" y="100" text-anchor="middle" font-size="9">SQL</text>
+  </svg>
+
+  <h3>Two channels</h3>
+  <table>
+    <tr><th>Channel</th><th>Used for</th><th>Phase 0 example</th></tr>
+    <tr><td><strong>HTTP</strong> <code>/api/…</code></td><td>Anything that should survive a restart; request → answer.</td><td><code>GET /api/debug/health</code></td></tr>
+    <tr><td><strong>WebSocket</strong> <code>/rt</code></td><td>Anything others in the same Space must see within ~100 ms. A connection that stays open; either side can send at any time.</td><td><code>debug:ping</code> → <code>debug:pong</code></td></tr>
+  </table>
+
+  <h3>Core and features</h3>
+  <p>Both apps are split the same way:</p>
+  <ul>
+    <li><strong>core/</strong> is the machinery: starting the server, the database connection, the
+    WebSocket gateway, the 3D canvas. Core <em>never</em> imports a feature.</li>
+    <li><strong>features/&lt;name&gt;/</strong> is everything users see or do. A feature plugs into core
+    through a small <em>contract</em> (a TypeScript type that says which parts a feature may provide).</li>
+    <li><strong>features/index.ts</strong> is the <em>registry</em>: the list of enabled features. Removing a line
+    turns a feature off, and the app must still run.</li>
+  </ul>
+  <p>The only feature so far is <code>debug</code>. Later features (chat, movement, building…) will
+  follow exactly the same pattern, which is why so much of Phase 0 is about that pattern.</p>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>2 · Monorepo and tooling</h2>
+
+  <p>A <em>monorepo</em> is one git repository holding several packages. Ours has four:</p>
+  <table>
+    <tr><th>Package</th><th>Folder</th><th>What it is</th></tr>
+    <tr><td><code>@aurahouse/client</code></td><td><code>apps/client</code></td><td>The browser app</td></tr>
+    <tr><td><code>@aurahouse/server</code></td><td><code>apps/server</code></td><td>HTTP + WebSocket server</td></tr>
+    <tr><td><code>@aurahouse/protocol</code></td><td><code>packages/protocol</code></td><td>Message schemas both sides import</td></tr>
+    <tr><td><code>@aurahouse/shared</code></td><td><code>packages/shared</code></td><td>Shared code (permissions, later)</td></tr>
+  </table>
+
+  <div class="file">
+  <h3><code>pnpm-workspace.yaml</code></h3>
+  <pre><code>packages:
+  - "apps/*"
+  - "packages/*"
+
+onlyBuiltDependencies:
+  - prisma
+  - "@prisma/engines"</code></pre>
+  <p>Tells pnpm which folders are packages. Because of this, the server can write
+  <code>import … from "@aurahouse/protocol"</code> and pnpm links it to the local folder (the
+  dependency is written <code>"workspace:*"</code> in <code>package.json</code>). <code>onlyBuiltDependencies</code>
+  is a safety list: pnpm 10 refuses to run libraries' install scripts unless they are named here.
+  Prisma needs its script to download its migration engine.</p>
+  </div>
+
+  <div class="file">
+  <h3><code>package.json</code> (root)</h3>
+  <pre><code>"packageManager": "pnpm@10.34.9",
+"engines": { "node": "&gt;=24" },
+"scripts": {
+  "dev": "pnpm --parallel --recursive --if-present run dev",
+  "typecheck": "pnpm --recursive run typecheck",
+  "lint": "eslint .",
+  "format": "prettier --write .",
+  "format:check": "prettier --check ."
+}</code></pre>
+  <ul>
+    <li><code>packageManager</code> pins the pnpm version; <code>corepack enable</code> makes your machine use exactly it.</li>
+    <li><code>engines</code> + <code>.npmrc</code> (<code>engine-strict=true</code>) refuse to install on an older Node. <code>.nvmrc</code> says <code>24</code>.</li>
+    <li><code>dev</code> runs the <code>dev</code> script of every package at the same time: the server's <code>tsx watch</code> and the client's <code>vite</code>.</li>
+    <li><code>typecheck</code> runs <code>tsc --noEmit</code> in every package: it checks types without producing files.</li>
+  </ul>
+  </div>
+
+  <div class="file">
+  <h3><code>tsconfig.base.json</code></h3>
+  <pre><code>"strict": true,
+"noUncheckedIndexedAccess": true,
+"verbatimModuleSyntax": true,
+"moduleResolution": "Bundler",
+"noEmit": true</code></pre>
+  <p>Shared TypeScript settings; every package's <code>tsconfig.json</code> <em>extends</em> it and adds
+  only what differs (DOM types for the client, Node types for the server).</p>
+  <ul>
+    <li><code>strict</code>: the full set of safety checks (e.g. a value that might be <code>null</code> must be checked first).</li>
+    <li><code>noUncheckedIndexedAccess</code>: <code>array[0]</code> is typed "maybe undefined", because it might be.</li>
+    <li><code>verbatimModuleSyntax</code>: type-only imports must say <code>import type</code>, so they vanish cleanly at runtime.</li>
+    <li><code>noEmit</code>: TypeScript only checks. Vite (client) and tsx (server) run the <code>.ts</code> files directly.</li>
+  </ul>
+  </div>
+
+  <div class="file">
+  <h3><code>eslint.config.js</code> and <code>.prettierrc.json</code></h3>
+  <pre><code>export default tseslint.config(
+  { ignores: ["**/node_modules/", "**/dist/", "**/build/", "**/generated/"] },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+);</code></pre>
+  <p>Two tools with different jobs:</p>
+  <ul>
+    <li><strong>ESLint</strong> (<code>pnpm lint</code>) reads the code and flags likely <em>bugs</em>: unused
+    variables, <code>any</code> types, unreachable code. The config uses the recommended rule sets
+    for JavaScript and TypeScript, and skips generated code.</li>
+    <li><strong>Prettier</strong> (<code>pnpm format</code>) rewrites only the <em>layout</em>: line breaks,
+    quotes, commas. Its settings (120-character lines, double quotes, semicolons, trailing
+    commas) match how the code was already written. <code>.prettierignore</code> lists files it must not
+    touch (lockfile, migrations, generated code, <code>docs/architecture.md</code>).</li>
+  </ul>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>3 · Shared packages</h2>
+
+  <p>The server and the client must agree on what every realtime message looks like. Instead of
+  writing that down twice, both import it from <code>packages/protocol</code>. The package has no
+  build step: its <code>package.json</code> points straight at <code>src/index.ts</code>.</p>
+
+  <div class="box"><strong>Zod in one paragraph.</strong> Zod lets you describe a shape once and
+  get two things from it: a <em>runtime check</em> (<code>Schema.safeParse(data)</code> says whether some
+  unknown data matches, and why not) and a <em>TypeScript type</em> (<code>z.infer&lt;typeof Schema&gt;</code>).
+  TypeScript types disappear when the code runs, so they can't check data arriving over the
+  network. Zod can. That's why every message is checked with Zod on the server.</div>
+
+  <div class="file">
+  <h3><code>packages/protocol/src/rt.ts</code>: the gateway's own messages</h3>
+  <pre><code>export const MessageEnvelope = z.looseObject({
+  type: z.string(),
+});
+
+export const RtError = z.strictObject({
+  type: z.literal("rt:error"),
+  code: z.enum(["bad_json", "invalid_message", "unknown_type", "internal"]),
+  message: z.string(),
+});</code></pre>
+  <ul>
+    <li><code>MessageEnvelope</code> is the first, loose check on <em>any</em> message: "is it an object
+    with a string <code>type</code>?" <code>looseObject</code> lets other fields through; the feature's own
+    schema checks those next.</li>
+    <li><code>RtError</code> is what the server sends back when it rejects a message. The four codes
+    match the four checks the gateway does (section 5).</li>
+  </ul>
+  </div>
+
+  <div class="file">
+  <h3><code>packages/protocol/src/debug.ts</code>: the debug feature's messages</h3>
+  <pre><code>export const DebugPing = z.strictObject({
+  type: z.literal("debug:ping"),
+  sentAt: z.number(),
+});
+export type DebugPing = z.infer&lt;typeof DebugPing&gt;;
+
+export const DebugPong = z.strictObject({
+  type: z.literal("debug:pong"),
+  sentAt: z.number(),
+  serverTime: z.number(),
+});</code></pre>
+  <p>Every message type is named <code>&lt;feature&gt;:&lt;action&gt;</code>. <code>strictObject</code> rejects
+  extra fields, so a ping is exactly <code>{ type, sentAt }</code> and nothing else. Note the same name
+  is used for the schema (a value) and the type: TypeScript keeps them apart, and you get both
+  with one import.</p>
+  </div>
+
+  <div class="file">
+  <h3><code>packages/protocol/src/index.ts</code> and <code>packages/shared/src/index.ts</code></h3>
+  <pre><code>export * from "./rt";
+export * from "./debug";</code></pre>
+  <p>The protocol index re-exports one file per feature; a new feature adds one line.
+  <code>packages/shared</code> is empty for now (<code>export {};</code>). In a later phase it gets
+  <code>permissions.ts</code>, the <em>only</em> place access rules live (<code>canAccessSpace</code>).</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>4 · The server core</h2>
+
+  <p>The server starts in <code>src/index.ts</code>, which wires together the core pieces in this order:</p>
+  <p><code>config.ts</code> → <code>db.ts</code> → <code>http.ts</code> (with the features) → <code>realtime.ts</code> → listen.</p>
+
+  <div class="file">
+  <h3><code>apps/server/src/index.ts</code>: the entry point</h3>
+  <pre><code>const db = createDb(config);
+const ctx: FeatureContext = { config, db };
+const app = buildApp(ctx, features);
+attachRealtime(app, ctx, features);
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, async () =&gt; {
+    await app.close();
+    await db.$disconnect();
+    process.exit(0);
+  });
+}
+
+await app.listen({ host: config.HOST, port: config.PORT });</code></pre>
+  <ul>
+    <li><code>ctx</code> (the <em>feature context</em>) is the bag of shared services every feature receives: the config and the database.</li>
+    <li>This file, not core, imports the feature list. That keeps rule 2: core never imports a feature.</li>
+    <li>The signal handlers give a clean shutdown on Ctrl+C: finish open requests, close sockets, close the database pool.</li>
+    <li>The server starts even when Postgres is down; the health check then reports it.</li>
+  </ul>
+  </div>
+
+  <div class="file">
+  <h3><code>apps/server/src/core/config.ts</code>: settings</h3>
+  <pre><code>if (existsSync(envFile)) process.loadEnvFile(envFile);
+
+const configSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  RT_MAX_MESSAGE_BYTES: z.coerce.number().int().min(1024).default(65536),
+  // … HOST, LOG_LEVEL
+});
+
+export const config = loadConfig();   // safeParse(process.env), exit(1) on error</code></pre>
+  <p>Settings come from environment variables. <code>loadEnvFile</code> (built into Node) reads
+  <code>apps/server/.env</code> into <code>process.env</code>, without overwriting variables you set yourself.
+  Then Zod checks them all: <code>coerce</code> turns the string <code>"3000"</code> into the number 3000,
+  <code>default</code> fills in missing ones. If anything is wrong the server prints which variable and
+  stops. That's called <em>failing fast</em>: better than starting with a broken setting. Every other
+  file imports this typed <code>config</code>; nothing reads <code>process.env</code> directly (rule 7).</p>
+  </div>
+
+  <div class="file">
+  <h3><code>apps/server/src/core/db.ts</code>: the database client</h3>
+  <pre><code>export function createDb(config: Config): Db {
+  const adapter = new PrismaPg({
+    connectionString: config.DATABASE_URL,
+    connectionTimeoutMillis: 2000,
+  });
+  return new PrismaClient({ adapter });
+}</code></pre>
+  <p><code>PrismaClient</code> is generated from <code>schema.prisma</code> (section 7), so it has a typed method
+  for every table: <code>db.user.count()</code>, <code>db.user.findUnique(…)</code>. Prisma 7 talks to
+  Postgres through a <em>driver adapter</em>; <code>PrismaPg</code> keeps a <em>pool</em> of open connections that
+  queries reuse. The 2-second timeout makes the health check answer quickly when Postgres is down.</p>
+  </div>
+
+  <div class="file">
+  <h3><code>apps/server/src/core/http.ts</code>: the HTTP app</h3>
+  <pre><code>const app = Fastify({
+  logger: { level: config.LOG_LEVEL, transport: /* pino-pretty in dev */ },
+});
+
+for (const feature of features) {
+  const registerRoutes = feature.http;
+  if (registerRoutes) {
+    app.register(async (scope) =&gt; registerRoutes(scope, ctx), {
+      prefix: `/api/${feature.name}`,
+    });
+  }
+}
+return app;</code></pre>
+  <p>Creates the Fastify app with request logging, then gives each feature its own
+  <em>plugin</em> (an isolated sub-app) with the prefix <code>/api/&lt;name&gt;</code>. That's how the debug
+  feature's <code>app.get("/health")</code> ends up at <code>/api/debug/health</code>. It returns the app without
+  starting it, so tests can later call <code>app.inject()</code> without a real port.</p>
+  </div>
+
+  <div class="file">
+  <h3><code>apps/server/src/core/feature.ts</code>: the server feature contract</h3>
+  <pre><code>export type ServerFeature = {
+  name: string;
+  http?: (app: FastifyInstance, ctx: FeatureContext) =&gt; void | Promise&lt;void&gt;;
+  realtime?: Record&lt;string, RealtimeHandler&gt;;
+};
+
+export type RealtimeHandler&lt;S extends z.ZodType = z.ZodType&gt; = {
+  schema: S;
+  handle(msg: z.infer&lt;S&gt;, conn: Connection, ctx: FeatureContext): void | Promise&lt;void&gt;;
+};
+
+export function defineHandler(schema, handle) { return { schema, handle }; }</code></pre>
+  <p>The shape every server feature exports. Both parts are optional (<code>?</code>). A realtime
+  handler pairs a Zod schema with the function to run once a message matches it.
+  <code>defineHandler</code> does nothing at runtime; it exists so TypeScript knows that inside
+  <code>handle</code>, <code>msg</code> has the schema's type. <code>hooks</code> (<code>room:join</code>, …) come with Rooms.</p>
+  </div>
+
+  <div class="file">
+  <h3><code>apps/server/src/core/room.ts</code>: a shape for later</h3>
+  <pre><code>export interface Room {
+  readonly id: string;
+  readonly size: number;
+  join(conn: Connection): void;
+  leave(conn: Connection): void;
+  broadcast&lt;M extends { type: string }&gt;(msg: M, except?: Connection): void;
+}</code></pre>
+  <p>Only an <em>interface</em> (a promise of which methods will exist), not yet code. In Phase 1 a
+  Room will hold everyone currently in one Space; a message is broadcast only to that Room,
+  which is how a private Space stays private. Writing features against this interface means
+  the implementation can change later (e.g. to Colyseus) without touching them.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>5 · The realtime gateway</h2>
+  <p class="muted"><code>apps/server/src/core/realtime.ts</code></p>
+
+  <div class="box"><strong>How a WebSocket starts.</strong> The browser sends a normal HTTP request with
+  the header <code>Upgrade: websocket</code>. Node's HTTP server, the same one Fastify runs on, emits an
+  <code>"upgrade"</code> event for it. We hand that socket to the <code>ws</code> library, which finishes the
+  <em>handshake</em>. From then on the connection is a two-way pipe of messages, no longer HTTP. That's
+  why HTTP and realtime can share port 3000.</div>
+
+  <h3>Accepting connections</h3>
+  <pre><code>const wss = new WebSocketServer({
+  noServer: true,
+  maxPayload: ctx.config.RT_MAX_MESSAGE_BYTES,
+});
+
+app.server.on("upgrade", (req, socket, head) =&gt; {
+  const { pathname } = new URL(req.url ?? "/", "http://localhost");
+  if (pathname !== "/rt") { socket.destroy(); return; }
+  wss.handleUpgrade(req, socket, head, (ws) =&gt; onConnection(ws));
+});</code></pre>
+  <p><code>noServer</code>: <code>ws</code> doesn't open its own port. <code>maxPayload</code>: any message larger
+  than the limit closes that socket, so one client can't make the server hold huge messages in memory.</p>
+
+  <h3>What features see: a <code>Connection</code></h3>
+  <pre><code>const conn: Connection = {
+  id: randomUUID(),
+  send(msg) {
+    if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
+  },
+};</code></pre>
+  <p>Features never touch the raw socket; they get an id and a <code>send</code>. That keeps the transport
+  swappable.</p>
+
+  <h3>Four checks before any feature code runs</h3>
+  <pre><code>ws.on("message", async (data, isBinary) =&gt; {
+  if (isBinary) return reject("bad_json", …);                 // 1. text?
+  try { raw = JSON.parse(data.toString()); }
+  catch { return reject("bad_json", …); }                     //    valid JSON?
+  const envelope = MessageEnvelope.safeParse(raw);
+  if (!envelope.success) return reject("invalid_message", …); // 2. has a `type`?
+  const handler = handlers.get(envelope.data.type);
+  if (!handler) return reject("unknown_type", …);             // 3. someone handles it?
+  const parsed = handler.schema.safeParse(raw);
+  if (!parsed.success) return reject("invalid_message", …);   // 4. matches the schema?
+  try { await handler.handle(parsed.data, conn, ctx); }
+  catch (err) { conn.send({ type: "rt:error", code: "internal", … }); }
+});</code></pre>
+  <p>A rejected message gets an <code>rt:error</code> reply and a log line; the socket stays open. If a
+  handler throws, the client gets a vague <code>internal</code> error (details only in the server log),
+  and the server keeps running. This is rule 5 in action: <em>the server validates every input.</em></p>
+
+  <h3>Building the lookup table</h3>
+  <pre><code>function collectHandlers(features: ServerFeature[]) {
+  const handlers = new Map&lt;string, RealtimeHandler&gt;();
+  for (const feature of features)
+    for (const [type, handler] of Object.entries(feature.realtime ?? {})) {
+      if (!type.startsWith(`${feature.name}:`)) throw new Error(…);
+      if (handlers.has(type)) throw new Error(…);
+      handlers.set(type, handler);
+    }
+  return handlers;
+}</code></pre>
+  <p>At startup every feature's <code>realtime</code> map is merged into one <code>Map</code> from message type to
+  handler. Two mistakes stop the server immediately: a type that doesn't start with its
+  feature's name, and the same type registered twice.</p>
+
+  <h3>Cleanup</h3>
+  <p>An <code>onClose</code> hook terminates every open socket when the app shuts down; once upgraded,
+  sockets no longer belong to the HTTP server, so it wouldn't close them by itself. An
+  <code>"error"</code> listener on each socket stops Node from crashing on socket errors.</p>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>6 · The server's debug feature</h2>
+
+  <div class="file">
+  <h3><code>apps/server/src/features/debug/index.ts</code></h3>
+  <pre><code>export const debug: ServerFeature = {
+  name: "debug",
+
+  http(app, { db }) {
+    app.get("/health", async (request, reply) =&gt; {
+      try {
+        const users = await db.user.count();
+        return { ok: true, db: { ok: true, users } };
+      } catch (err) {
+        request.log.error({ err }, "health check: database query failed");
+        return reply
+          .code(503)
+          .send({ ok: false, db: { ok: false, error: "database unreachable" } });
+      }
+    });
+  },
+
+  realtime: {
+    "debug:ping": defineHandler(DebugPing, (msg, conn) =&gt; {
+      conn.send({
+        type: "debug:pong",
+        sentAt: msg.sentAt,
+        serverTime: Date.now(),
+      } satisfies DebugPong);
+    }),
+  },
+};</code></pre>
+  <ul>
+    <li><strong>Health check.</strong> Counting users is a real query, so success proves the database
+    answers. Returning an object from a Fastify handler sends it as JSON with status 200. On
+    failure: status <strong>503</strong> ("service unavailable"), the full error goes to the log, and the
+    caller only gets a short message (never leak connection details).</li>
+    <li><strong>Ping.</strong> By the time this handler runs, the gateway has checked the message
+    against <code>DebugPing</code>, so <code>msg.sentAt</code> is guaranteed to be a number. It sends
+    <code>sentAt</code> back unchanged, plus the server's clock.</li>
+    <li><code>satisfies DebugPong</code> makes TypeScript check the reply's shape against the schema's type,
+    so a typo in a field name is a compile error.</li>
+  </ul>
+  </div>
+
+  <div class="file">
+  <h3><code>apps/server/src/features/index.ts</code>: the registry</h3>
+  <pre><code>export const features: ServerFeature[] = [debug];</code></pre>
+  <p>Remove <code>debug</code> from this list and the server still starts, with no <code>/api/debug</code> routes
+  and no realtime handlers (rule 8).</p>
+  </div>
+
+  <div class="file">
+  <h3><code>README.md</code> in each feature folder</h3>
+  <p>Rule 9: every feature folder says what it does and which messages it owns. The debug
+  feature has one on each side (<code>apps/server/src/features/debug/README.md</code>,
+  <code>apps/client/src/features/debug/README.md</code>).</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>7 · The database</h2>
+
+  <div class="file">
+  <h3><code>docker-compose.yml</code></h3>
+  <pre><code>services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: aurahouse
+      POSTGRES_PASSWORD: aurahouse
+      POSTGRES_DB: aurahouse
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U aurahouse -d aurahouse"], … }</code></pre>
+  <p><em>Docker</em> runs Postgres in an isolated container, so you don't install it on your machine.
+  <code>127.0.0.1:</code> means only your computer can reach it. The <em>named volume</em> <code>pgdata</code> keeps
+  the data when the container stops. The healthcheck lets <code>docker compose ps</code> show whether
+  Postgres accepts connections yet.</p>
+  </div>
+
+  <div class="file">
+  <h3><code>apps/server/prisma/schema.prisma</code></h3>
+  <pre><code>generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db { provider = "postgresql" }
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String
+  displayName  String
+  createdAt    DateTime @default(now())
+}</code></pre>
+  <p>The database described in Prisma's language: one <code>model</code> per table. The <code>generator</code>
+  turns this file into the typed TypeScript client used in <code>db.ts</code>, in
+  <code>src/generated/prisma</code> (git-ignored; <code>pnpm install</code> rebuilds it). The <code>User</code> table
+  exists so the health check has a real table to query; login comes in a later phase.</p>
+  </div>
+
+  <div class="file">
+  <h3><code>apps/server/prisma/migrations/…_init_user/migration.sql</code></h3>
+  <pre><code>CREATE TABLE "User" ( "id" UUID NOT NULL, "email" TEXT NOT NULL, … );
+CREATE UNIQUE INDEX "User_email_key" ON "User"("email");</code></pre>
+  <p>A <em>migration</em> is a saved SQL step that changes the database. When you edit the schema,
+  <code>pnpm --filter server db:migrate --name &lt;what-changed&gt;</code> compares it with the database, writes
+  a new SQL file, and applies it. The files are committed, so every machine builds the same
+  database step by step.</p>
+  </div>
+
+  <div class="file">
+  <h3><code>apps/server/prisma.config.ts</code></h3>
+  <pre><code>if (existsSync(".env")) process.loadEnvFile(".env");
+
+export default defineConfig({
+  schema: "prisma/schema.prisma",
+  migrations: { path: "prisma/migrations" },
+  datasource: { url: process.env.DATABASE_URL },
+});</code></pre>
+  <p>Settings for the Prisma <em>command-line tool</em> only (migrate, generate, studio). The running
+  server doesn't read it. It loads the same <code>.env</code> to find the database.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>8 · The client core</h2>
+
+  <div class="file">
+  <h3><code>apps/client/vite.config.ts</code>: dev server and proxy</h3>
+  <pre><code>const serverUrl = env.SERVER_URL ?? "http://127.0.0.1:3000";
+return {
+  plugins: [react()],
+  server: {
+    proxy: {
+      "/api": { target: serverUrl },
+      "/rt":  { target: serverUrl, ws: true },
+    },
+  },
+};</code></pre>
+  <p>Vite serves the app on port 5173. The <em>proxy</em> forwards <code>/api</code> requests and <code>/rt</code>
+  WebSocket upgrades to the server. The browser therefore only ever talks to one address, so
+  no CORS setup is needed and the client can use relative URLs like <code>/api/debug/health</code>.
+  <code>SERVER_URL</code> comes from <code>apps/client/.env</code>; without a <code>VITE_</code> prefix it never ends up in
+  the browser bundle.</p>
+  </div>
+
+  <div class="file">
+  <h3><code>index.html</code>, <code>src/main.tsx</code>, <code>src/App.tsx</code></h3>
+  <pre><code>// main.tsx
+createRoot(document.getElementById("root")).render(&lt;StrictMode&gt;&lt;App /&gt;&lt;/StrictMode&gt;);
+
+// App.tsx
+export function App() {
+  return &lt;FeatureHost features={features} /&gt;;
+}</code></pre>
+  <p><code>index.html</code> has an empty <code>&lt;div id="root"&gt;</code> and CSS that makes it fill the window.
+  <code>main.tsx</code> mounts React into it. <em>StrictMode</em> runs extra checks in development (effects
+  run twice on purpose, to catch missing cleanup). <code>App.tsx</code> is where the feature list is passed
+  into core, like <code>index.ts</code> on the server.</p>
+  </div>
+
+  <div class="file">
+  <h3><code>src/core/feature.ts</code>: the client feature contract</h3>
+  <pre><code>export type ClientFeature = {
+  name: string;
+  SceneLayer?: ComponentType;          // 3D, inside the canvas
+  HudLayer?: ComponentType;            // 2D, on top of the canvas
+  onMessage?: (msg: MessageEnvelope) =&gt; void;   // realtime messages "&lt;name&gt;:…"
+};</code></pre>
+  </div>
+
+  <div class="file">
+  <h3><code>src/core/FeatureHost.tsx</code>: the app shell</h3>
+  <pre><code>useEffect(() =&gt; connectNet(features), [features]);
+
+&lt;Canvas camera={{ position: [6, 5, 8], fov: 50 }}&gt;
+  {features.map(({ name, SceneLayer }) =&gt; SceneLayer &amp;&amp; &lt;SceneLayer key={name} /&gt;)}
+&lt;/Canvas&gt;
+
+&lt;main style={{ position: "fixed", top: 16, right: 16, pointerEvents: "none" }}&gt;
+  {features.map(({ name, HudLayer }) =&gt; HudLayer &amp;&amp; (
+    &lt;div key={name} style={{ pointerEvents: "auto" }}&gt;&lt;HudLayer /&gt;&lt;/div&gt;))}
+&lt;/main&gt;</code></pre>
+  <ul>
+    <li><code>&lt;Canvas&gt;</code> (React Three Fiber) creates the 3D scene, camera, WebGL renderer and render loop. Every feature's <code>SceneLayer</code> is drawn inside it.</li>
+    <li>The HUD is a normal HTML layer fixed on top. <code>pointerEvents: "none"</code> lets mouse drags pass through to the 3D camera; each panel turns them back on so it stays clickable.</li>
+    <li><code>useEffect</code> runs <code>connectNet</code> once the page appears. It returns a <em>cleanup</em> function, which React calls when the component goes away: that closes the socket.</li>
+  </ul>
+  </div>
+
+  <div class="file">
+  <h3><code>src/core/api.ts</code>: HTTP helper</h3>
+  <pre><code>export async function apiGet&lt;T&gt;(path: string, alsoAccept: number[] = []): Promise&lt;T&gt; {
+  const res = await fetch(path);
+  if (!res.ok &amp;&amp; !alsoAccept.includes(res.status)) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as T;
+}</code></pre>
+  <p><code>fetch</code> only throws when the network fails; a 500 still "succeeds". This helper turns error
+  statuses into errors, except the ones the caller says are normal answers (the health
+  check's 503).</p>
+  </div>
+
+  <div class="file">
+  <h3><code>src/core/net.ts</code>: the WebSocket client</h3>
+  <pre><code>function open() {
+  const ws = new WebSocket(rtUrl());   // ws://localhost:5173/rt, proxied to the server
+  useNetStore.setState({ status: attempt === 0 ? "connecting" : "reconnecting" });
+  ws.onopen = () =&gt; { attempt = 0; useNetStore.setState({ status: "open", … }); };
+  ws.onmessage = (event) =&gt; receive(event.data, handlers);
+  ws.onclose = () =&gt; {
+    if (stopped) return;
+    attempt += 1;
+    const delay = Math.min(1000 * 2 ** (attempt - 1), 10_000);   // 1, 2, 4, 8, 10, 10 … s
+    retryTimer = setTimeout(open, delay);
+  };
+}
+
+export function send(msg): boolean { … }   // false when not connected</code></pre>
+  <ul>
+    <li><strong>Auto-reconnect</strong> with <em>exponential backoff</em>: each failed try waits twice as long (up to 10 s), so many browsers don't hammer a restarting server.</li>
+    <li><strong>Routing incoming messages:</strong> <code>receive</code> parses the JSON, checks the envelope, then sends <code>"debug:pong"</code> to the feature named <code>debug</code> (the part before the colon). <code>rt:error</code> is only logged. A crash in one feature's <code>onMessage</code> is caught so it can't break the others.</li>
+    <li>The connection state goes into a Zustand store so the HUD can show it.</li>
+  </ul>
+  </div>
+
+  <div class="file">
+  <h3><code>src/core/store.ts</code>: connection state (Zustand)</h3>
+  <pre><code>export const useNetStore = create&lt;NetState&gt;()(() =&gt; ({
+  status: "connecting", attempt: 0, retryInMs: null,
+}));
+
+// writing, from plain code:   useNetStore.setState({ status: "open" })
+// reading, in a component:    const status = useNetStore((s) =&gt; s.status)</code></pre>
+  <p>A Zustand <em>store</em> is a small object living outside React. Plain code (the socket in
+  <code>net.ts</code>) writes to it; components read one piece with a hook and re-render only when that
+  piece changes. That bridges the WebSocket world and the React world.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>9 · The client's debug feature</h2>
+
+  <div class="file">
+  <h3><code>features/debug/index.ts</code>: the feature object</h3>
+  <pre><code>export const debug: ClientFeature = {
+  name: "debug",
+  SceneLayer: DebugScene,
+  HudLayer: DebugHud,
+  onMessage(msg) {
+    const pong = DebugPong.safeParse(msg);
+    if (!pong.success) return;
+    useDebugStore.setState({
+      lastRttMs: Date.now() - pong.data.sentAt,
+      lastPongAt: new Date(),
+    });
+  },
+};</code></pre>
+  <p>Core only checked that the message has a <code>type</code>; the feature checks the rest with its own
+  schema. <em>Round-trip time</em> = now − the time we put in the ping.</p>
+  </div>
+
+  <div class="file">
+  <h3><code>features/debug/DebugScene.tsx</code>: the 3D test scene</h3>
+  <pre><code>function Block({ position, color }) {
+  return (
+    &lt;mesh position={position}&gt;
+      &lt;boxGeometry args={[1, 1, 1]} /&gt;
+      &lt;meshStandardMaterial color={color} /&gt;
+    &lt;/mesh&gt;
+  );
+}
+
+&lt;ambientLight intensity={0.4} /&gt;
+&lt;directionalLight position={[5, 10, 4]} intensity={1.5} /&gt;
+&lt;Grid infiniteGrid cellSize={1} sectionSize={16} … /&gt;
+&lt;Block position={[0, 0.5, 0]} color="#e07a5f" /&gt;   {/* … 3 more */}
+&lt;OrbitControls makeDefault /&gt;
+&lt;Stats /&gt;</code></pre>
+  <p>Inside the canvas, each JSX tag becomes a three.js object. A <em>mesh</em> = a <em>geometry</em> (the
+  shape, here a 1×1×1 box, one voxel) + a <em>material</em> (how its surface reacts to light). A box's
+  origin is its centre, so <code>y = 0.5</code> sits it on the floor. Two lights: ambient (soft, from
+  everywhere) and directional (like the sun). From <code>drei</code>: a grid floor (one cell = one voxel,
+  a thicker line every 16 = one <em>chunk</em>), mouse camera controls, and an FPS counter.</p>
+  </div>
+
+  <div class="file">
+  <h3><code>DebugHud.tsx</code>, <code>StatusPanel.tsx</code>, <code>api.ts</code>: the health panel</h3>
+  <pre><code>// api.ts
+export function getHealth() { return apiGet&lt;HealthResponse&gt;("/api/debug/health", [503]); }
+
+// StatusPanel.tsx
+useEffect(() =&gt; {
+  let active = true;
+  async function check() { … setStatus({ kind: "ok", db: health.db, … }) … }
+  void check();
+  const timer = setInterval(check, 5000);
+  return () =&gt; { active = false; clearInterval(timer); };
+}, []);</code></pre>
+  <p><code>DebugHud</code> stacks the two panels (a feature has one <code>HudLayer</code>). The status panel
+  asks for health every 5 s and keeps the result in local <code>useState</code>, since only it needs it.
+  The <code>active</code> flag ignores answers that arrive after the panel is gone. Colours: green = all
+  fine, amber = server up but database down, red = server unreachable.</p>
+  </div>
+
+  <div class="file">
+  <h3><code>RealtimePanel.tsx</code> and <code>store.ts</code>: the ping panel</h3>
+  <pre><code>const status    = useNetStore((s) =&gt; s.status);       // core's store
+const lastRttMs = useDebugStore((s) =&gt; s.lastRttMs);  // the feature's own store
+
+function ping() {
+  send({ type: "debug:ping", sentAt: Date.now() } satisfies DebugPing);
+}
+&lt;button onClick={ping} disabled={status !== "open"}&gt;Send ping&lt;/button&gt;</code></pre>
+  <p>Reads the connection state from core and the last result from the debug feature's own
+  store (<code>features/debug/store.ts</code>: <code>lastRttMs</code>, <code>lastPongAt</code>). A feature reads core's
+  store but never writes another feature's store.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>10 · Two requests, end to end</h2>
+
+  <h3>A. You click "Send ping"</h3>
+  <ol>
+    <li><code>RealtimePanel.ping()</code> calls <code>send({ type: "debug:ping", sentAt: 1764500000000 })</code>.</li>
+    <li><code>core/net.ts</code> turns it into JSON and writes it to the open WebSocket.</li>
+    <li>Vite's proxy passes the frame on to the server's <code>/rt</code>.</li>
+    <li><code>core/realtime.ts</code> runs the four checks: text JSON ✓, has <code>type</code> ✓, <code>"debug:ping"</code> is in the handler table ✓, matches <code>DebugPing</code> ✓.</li>
+    <li>The debug feature's handler calls <code>conn.send({ type: "debug:pong", sentAt, serverTime })</code>.</li>
+    <li>Back in the browser, <code>net.ts</code> receives it, takes <code>"debug"</code> from the type, and calls the debug feature's <code>onMessage</code>.</li>
+    <li><code>onMessage</code> checks it against <code>DebugPong</code> and writes <code>lastRttMs = now − sentAt</code> into <code>useDebugStore</code>.</li>
+    <li><code>RealtimePanel</code> reads that store, so React re-renders it: "Round trip: 3 ms".</li>
+  </ol>
+  <div class="box"><strong>Try a bad message.</strong> In the browser console, open a socket
+  (<code>s = new WebSocket("ws://localhost:5173/rt")</code>) and send <code>s.send('{"type":"debug:ping"}')</code>.
+  The server answers <code>rt:error invalid_message</code> (no <code>sentAt</code>), logs a warning, and the
+  connection stays open.</div>
+
+  <h3>B. The status panel checks health</h3>
+  <ol>
+    <li>Every 5 s <code>StatusPanel</code> calls <code>getHealth()</code> → <code>apiGet("/api/debug/health", [503])</code> → <code>fetch</code>.</li>
+    <li>Vite proxies the request to <code>http://127.0.0.1:3000/api/debug/health</code>.</li>
+    <li>Fastify finds the route the debug feature registered under its <code>/api/debug</code> prefix, and logs the request.</li>
+    <li>The handler runs <code>db.user.count()</code>; Prisma sends <code>SELECT COUNT(*) FROM "User"</code> to Postgres.</li>
+    <li>200 <code>{ ok: true, db: { ok: true, users: 0 } }</code>, or 503 if Postgres is down.</li>
+    <li>The panel shows green "Server OK · Database OK · 0 users" (or amber).</li>
+  </ol>
+  <div class="box"><strong>Try it.</strong> Run <code>docker compose stop</code>: within 5 s the panel turns
+  amber. <code>docker compose up -d</code>: it turns green again. Stop the server (Ctrl+C in
+  <code>pnpm dev</code>): it turns red, and the realtime panel starts counting reconnect attempts.</div>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>11 · The rules, and how to add a feature</h2>
+
+  <h3>The rules you've now seen in code</h3>
+  <table>
+    <tr><th>Rule</th><th>Where you can see it</th></tr>
+    <tr><td>Features talk only through the event bus or the protocol</td><td>Client and server debug share only <code>packages/protocol/src/debug.ts</code> (the event bus comes later)</td></tr>
+    <tr><td>Core never imports a feature</td><td>Feature lists are passed in by <code>server/src/index.ts</code> and <code>client/src/App.tsx</code></td></tr>
+    <tr><td>The server is the authority; validate every input with Zod</td><td>The four checks in <code>core/realtime.ts</code>; <code>config.ts</code></td></tr>
+    <tr><td>Per-frame state in memory, lasting data via HTTP → Postgres</td><td>Ping over WebSocket; users table behind <code>/api</code></td></tr>
+    <tr><td>Config in <code>.env</code> + <code>config.ts</code>, never hard-coded</td><td><code>config.ts</code>, <code>.env.example</code> files</td></tr>
+    <tr><td>A feature can be removed and the app still runs</td><td>The registries in <code>features/index.ts</code></td></tr>
+    <tr><td>Each feature folder has a README</td><td><code>features/debug/README.md</code> on both sides</td></tr>
+    <tr><td>Big choices get a note</td><td><code>docs/decisions/0001</code>–<code>0008</code></td></tr>
+  </table>
+
+  <h3>Checklist: adding a feature called <code>emote</code></h3>
+  <ol>
+    <li><code>packages/protocol/src/emote.ts</code>: Zod schemas, e.g. <code>EmotePlay</code> with <code>type: z.literal("emote:play")</code>. Add <code>export * from "./emote"</code> to the protocol index.</li>
+    <li><code>apps/server/src/features/emote/index.ts</code>: export <code>{ name: "emote", realtime: { "emote:play": defineHandler(EmotePlay, …) } }</code>, plus a <code>README.md</code>.</li>
+    <li>Add <code>emote</code> to <code>apps/server/src/features/index.ts</code>.</li>
+    <li><code>apps/client/src/features/emote/</code>: a <code>HudLayer</code> button that calls <code>send(…)</code>, an <code>onMessage</code>, maybe a <code>SceneLayer</code>, plus a <code>README.md</code>.</li>
+    <li>Add <code>emote</code> to <code>apps/client/src/features/index.ts</code>.</li>
+    <li>No other feature's files change. Run <code>pnpm typecheck</code>, <code>pnpm lint</code>, <code>pnpm format:check</code>.</li>
+  </ol>
+
+  <h3>What's next</h3>
+  <p>Phase 1, "Walk together" (<code>docs/architecture.md</code>): login, an avatar, one Space, WASD
+  movement, seeing others move in real time, and text chat. It fills in the pieces that are only
+  shapes today, starting with real <code>Room</code>s that hold a Space's connections. Done when two
+  browsers see each other walk and chat. The feature pattern above stays the same.</p>
+</section>
+
+</body>
+</html>
