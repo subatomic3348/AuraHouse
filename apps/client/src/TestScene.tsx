@@ -40,6 +40,7 @@ export function TestScene() {
         <Block position={[0, 0.5, 0]} color="#e07a5f" />
         <Block position={[2, 0.5, -1]} color="#81b29a" />
         <Block position={[2, 1.5, -1]} color="#f2cc8f" />
+         <Block position={[0, 0.5, -1]} color="#0cb800" />
 
         {/* Drag to rotate, scroll to zoom, right-drag to pan. */}
         <OrbitControls makeDefault />
