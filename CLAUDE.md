@@ -7,12 +7,52 @@ proximity voice/video, and build together. Full design: `docs/architecture.md`
 
 ## Current phase
 
-**Phase 0: Foundations.** Monorepo, dev tooling, a 3D test scene, a `/api/debug/health` route,
-Postgres + Prisma, and a WebSocket ping. Nothing else yet.
+**Phase 1: Walk together.** Login, avatar, one Space, WASD movement, see others move in
+real time, and text chat in the Space.
 
-- Do not build login, avatars, movement, orgs, voice, building or anything from v2
-  (games, Creator Studio, Colyseus, Rapier) until the phase says so.
+Done when: two browsers, logged in as two users, see each other walk and chat.
+
+- Build only: `auth`, `avatar`, `presence`/`movement`, `chat` features, plus the `Room`
+  implementation for one hard-coded Space.
+- Do not build orgs, invites, roles, gated Spaces, portals (Phase 2), voice/video/Redis
+  (Phase 3), voxel building (Phase 4) or anything from v2 (Colyseus, Rapier, Studio).
+- Art style: <!-- write your decision here: true voxels or low-poly -->
 - When a phase ends, update this section.
+
+Phase 0 (done): monorepo, Fastify + `/api/debug/health`, Vite + React client, Postgres + Prisma
+`User` table, 3D test scene, feature registries, `/rt` WebSocket gateway with
+`debug:ping`/`debug:pong`. The `debug` feature stays as a dev tool.
+
+## Phase 1 rules
+
+Auth
+
+- Email + password, hashed with bcrypt. JWT in an httpOnly cookie; no tokens in
+  localStorage. OAuth waits for Phase 2.
+- The WebSocket handshake on `/rt` reads the same cookie. No valid user = connection refused.
+- Never log passwords, hashes or tokens.
+
+Realtime loop (see `docs/architecture.md` section 4.2)
+
+- Client sends position + rotation about 15 times a second, only when it moved.
+- Server checks it (inside Space bounds, not faster than walking speed) and stores it in
+  memory in that Space's `Room`. Rejected moves snap the client back.
+- Server ticks every 50 ms (20 Hz) and sends each client one snapshot of others who changed.
+- Client draws remote avatars ~100 ms in the past, interpolating between snapshots.
+- Your own avatar moves instantly (client-side prediction); the server only corrects.
+- Tick rate, send rate, interpolation delay and walk speed live in `config.ts` / shared
+  constants, never as magic numbers.
+
+Chat
+
+- `chat:send` is validated (length limit, trimmed, not empty) and rate-limited per user,
+  then broadcast to the Room as `chat:message` with sender id and server timestamp.
+- Phase 1 chat is not stored in the database.
+
+Testing
+
+- Test every realtime change with two browser windows (one normal, one private) logged
+  in as different users.
 
 ## How to work with me
 
