@@ -9,4 +9,8 @@ Phase 0 checks that the stack is wired up correctly.
 
 ## Realtime messages
 
-None yet.
+Schemas in `packages/protocol/src/debug.ts`.
+
+- `debug:ping` (client → server): `{ type, sentAt }`, `sentAt` = client time in ms.
+- `debug:pong` (server → client): `{ type, sentAt, serverTime }`. `sentAt` is echoed back,
+  so the client can measure round-trip time as `Date.now() - sentAt`.

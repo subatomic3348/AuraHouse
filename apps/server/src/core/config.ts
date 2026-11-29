@@ -25,6 +25,9 @@ const configSchema = z.object({
     .default("info"),
   // Where Postgres is. No default: the server can't do its job without a database.
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  // Largest WebSocket message the server accepts, in bytes. A bigger one closes that
+  // socket, so one client can't make the server buffer huge messages.
+  RT_MAX_MESSAGE_BYTES: z.coerce.number().int().min(1024).default(65536),
 });
 
 export type Config = z.infer<typeof configSchema>;

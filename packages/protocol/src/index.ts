@@ -1,2 +1,4 @@
-// Zod schemas for every feature's messages will live here (one file per feature).
-export {};
+// Zod schemas for every realtime message, one file per feature (rt = the gateway itself).
+// Both server and client import from here, so they always agree on the message shapes.
+export * from "./rt";
+export * from "./debug";

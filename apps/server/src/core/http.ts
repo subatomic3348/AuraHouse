@@ -2,11 +2,10 @@
 // It does not start listening; index.ts does that. Keeping them apart lets tests call
 // app.inject() later without opening a real port.
 import Fastify from "fastify";
-import type { Config } from "./config";
-import type { Db } from "./db";
 import type { FeatureContext, ServerFeature } from "./feature";
 
-export function buildApp(config: Config, db: Db, features: ServerFeature[]) {
+export function buildApp(ctx: FeatureContext, features: ServerFeature[]) {
+  const { config } = ctx;
   const app = Fastify({
     // Fastify's built-in logger (pino) logs "incoming request" and
     // "request completed" (status code + time) for every request.
@@ -23,7 +22,6 @@ export function buildApp(config: Config, db: Db, features: ServerFeature[]) {
 
   // Run each feature's http part inside its own Fastify plugin (an isolated sub-app).
   // `prefix` puts every route the feature registers under /api/<name>.
-  const ctx: FeatureContext = { config, db };
   for (const feature of features) {
     const registerRoutes = feature.http;
     if (registerRoutes) {

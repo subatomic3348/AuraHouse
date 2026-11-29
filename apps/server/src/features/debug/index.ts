@@ -1,6 +1,8 @@
-// Debug feature: Phase 0 checks that the stack works. For now one route,
-// GET /api/debug/health, which reports whether the server can reach the database.
-import type { ServerFeature } from "../../core/feature";
+// Debug feature: Phase 0 checks that the stack works.
+// - GET /api/debug/health reports whether the server can reach the database.
+// - The realtime message debug:ping is answered with debug:pong.
+import { DebugPing, type DebugPong } from "@aurahouse/protocol";
+import { defineHandler, type ServerFeature } from "../../core/feature";
 
 export const debug: ServerFeature = {
   name: "debug",
@@ -20,5 +22,13 @@ export const debug: ServerFeature = {
         return reply.code(503).send({ ok: false, db: { ok: false, error: "database unreachable" } });
       }
     });
+  },
+
+  realtime: {
+    // By the time this runs, the gateway has already checked the message against
+    // DebugPing, so msg.sentAt is guaranteed to be a number.
+    "debug:ping": defineHandler(DebugPing, (msg, conn) => {
+      conn.send({ type: "debug:pong", sentAt: msg.sentAt, serverTime: Date.now() } satisfies DebugPong);
+    }),
   },
 };

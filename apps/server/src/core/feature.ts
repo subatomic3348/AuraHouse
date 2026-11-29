@@ -2,8 +2,10 @@
 // Core only knows this type and how to run a list of features. It never imports a
 // feature itself; src/index.ts passes in the list from features/index.ts.
 import type { FastifyInstance } from "fastify";
+import type { z } from "zod";
 import type { Config } from "./config";
 import type { Db } from "./db";
+import type { Connection } from "./realtime";
 
 // What core hands to every feature: shared services it may use.
 export type FeatureContext = {
@@ -11,12 +13,33 @@ export type FeatureContext = {
   db: Db;
 };
 
+// One realtime message type a feature handles: the Zod schema the message must match,
+// and the function that runs once it does. The gateway checks the schema first, so
+// `handle` only ever sees valid, typed messages.
+export type RealtimeHandler<S extends z.ZodType = z.ZodType> = {
+  schema: S;
+  // Written as a method (not `handle: (...) => ...`) on purpose: it lets a handler for one
+  // specific schema be stored in a list of handlers for any schema.
+  handle(msg: z.infer<S>, conn: Connection, ctx: FeatureContext): void | Promise<void>;
+};
+
+// Helper so TypeScript infers the type of `msg` from the schema:
+//   defineHandler(DebugPing, (msg) => { msg.sentAt /* number */ })
+export function defineHandler<S extends z.ZodType>(
+  schema: S,
+  handle: RealtimeHandler<S>["handle"],
+): RealtimeHandler<S> {
+  return { schema, handle };
+}
+
 export type ServerFeature = {
   // Unique name. Also the URL prefix: http routes end up under /api/<name>.
   name: string;
   // Registers HTTP routes. `app` is a sub-app already prefixed with /api/<name>,
   // so a feature writes app.get("/health") and it is served at /api/<name>/health.
   http?: (app: FastifyInstance, ctx: FeatureContext) => void | Promise<void>;
-  // `realtime` (message handlers) and `hooks` (room:join, room:leave, room:tick) are
-  // added with the WebSocket ping task, once there is a realtime layer to run them.
+  // Realtime message handlers, keyed by message type. Every type must start with
+  // "<name>:" (e.g. "debug:ping"); the gateway refuses to start otherwise.
+  realtime?: Record<string, RealtimeHandler>;
+  // `hooks` (room:join, room:leave, room:tick) are added once Rooms are implemented.
 };
