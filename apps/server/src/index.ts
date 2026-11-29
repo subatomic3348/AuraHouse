@@ -1,12 +1,14 @@
-// Server entry point: load config, connect the database, build the app, start listening.
+// Server entry point: load config, connect the database, build the app with the enabled
+// features, start listening. This file (not core) is where features get wired in.
 import { config } from "./core/config";
 import { createDb } from "./core/db";
 import { buildApp } from "./core/http";
+import { features } from "./features";
 
 // Prisma connects lazily: the first query opens a connection. So the server starts even
 // if Postgres is down, and /api/health reports it.
 const db = createDb(config);
-const app = buildApp(config, db);
+const app = buildApp(config, db, features);
 
 // On Ctrl+C (SIGINT) or a stop from Docker (SIGTERM), finish open requests, then exit.
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

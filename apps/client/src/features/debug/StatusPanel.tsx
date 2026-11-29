@@ -1,7 +1,7 @@
-// Shows whether the server answers /api/health and whether it can reach the database,
-// re-checking every 5 seconds.
+// Debug HudLayer: shows whether the server answers /api/debug/health and whether it can
+// reach the database, re-checking every 5 seconds.
 import { useEffect, useState } from "react";
-import { getHealth, type HealthResponse } from "./core/api";
+import { getHealth, type HealthResponse } from "./api";
 
 const CHECK_EVERY_MS = 5000;
 

@@ -1,11 +1,12 @@
-// Builds the Fastify HTTP app: logger + routes. It does not start listening;
-// index.ts does that. Keeping them apart lets tests call app.inject() later
-// without opening a real port.
+// Builds the Fastify HTTP app: logger + the http routes of every feature it is given.
+// It does not start listening; index.ts does that. Keeping them apart lets tests call
+// app.inject() later without opening a real port.
 import Fastify from "fastify";
 import type { Config } from "./config";
 import type { Db } from "./db";
+import type { FeatureContext, ServerFeature } from "./feature";
 
-export function buildApp(config: Config, db: Db) {
+export function buildApp(config: Config, db: Db, features: ServerFeature[]) {
   const app = Fastify({
     // Fastify's built-in logger (pino) logs "incoming request" and
     // "request completed" (status code + time) for every request.
@@ -20,20 +21,16 @@ export function buildApp(config: Config, db: Db) {
     },
   });
 
-  // Health check: lets you (and later Docker / the VPS) ask "is the server up, and can it
-  // reach the database?". 200 = all good, 503 (Service Unavailable) = the database is not.
-  app.get("/api/health", async (request, reply) => {
-    try {
-      // Counting users is a real query, so it proves the database answers.
-      const users = await db.user.count();
-      return { ok: true, db: { ok: true, users } };
-    } catch (err) {
-      // Full error to the log; only a short message to the caller, so we never leak
-      // connection details.
-      request.log.error({ err }, "health check: database query failed");
-      return reply.code(503).send({ ok: false, db: { ok: false, error: "database unreachable" } });
+  // Run each feature's http part inside its own Fastify plugin (an isolated sub-app).
+  // `prefix` puts every route the feature registers under /api/<name>.
+  const ctx: FeatureContext = { config, db };
+  for (const feature of features) {
+    const registerRoutes = feature.http;
+    if (registerRoutes) {
+      app.register(async (scope) => registerRoutes(scope, ctx), { prefix: `/api/${feature.name}` });
     }
-  });
+  }
+  app.log.info(`features: ${features.map((f) => f.name).join(", ") || "(none)"}`);
 
   return app;
 }

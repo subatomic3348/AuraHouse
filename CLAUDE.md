@@ -7,7 +7,7 @@ proximity voice/video, and build together. Full design: `docs/architecture.md`
 
 ## Current phase
 
-**Phase 0: Foundations.** Monorepo, dev tooling, a 3D test scene, a `/api/health` route,
+**Phase 0: Foundations.** Monorepo, dev tooling, a 3D test scene, a `/api/debug/health` route,
 Postgres + Prisma, and a WebSocket ping. Nothing else yet.
 
 - Do not build login, avatars, movement, orgs, voice, building or anything from v2

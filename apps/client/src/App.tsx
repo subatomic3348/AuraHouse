@@ -1,28 +1,8 @@
-// Top-level page: the 3D scene fills the window, and the HUD (title + server status)
-// floats on top of it in the top-right corner.
-import { StatusPanel } from "./StatusPanel";
-import { TestScene } from "./TestScene";
+// Top-level page: hands the enabled features to the core FeatureHost, which renders the
+// 3D canvas and the HUD. This file (not core) is where features get wired in.
+import { FeatureHost } from "./core/FeatureHost";
+import { features } from "./features";
 
 export function App() {
-  return (
-    <>
-      <TestScene />
-      {/* pointerEvents "none" lets mouse drags pass through the overlay to the camera
-          controls; the panel itself turns them back on so it stays clickable. */}
-      <main
-        style={{
-          position: "fixed",
-          top: 16,
-          right: 16,
-          fontFamily: "system-ui, sans-serif",
-          pointerEvents: "none",
-        }}
-      >
-        <h1 style={{ color: "white", margin: "0 0 8px" }}>AuraHouse</h1>
-        <div style={{ pointerEvents: "auto" }}>
-          <StatusPanel />
-        </div>
-      </main>
-    </>
-  );
+  return <FeatureHost features={features} />;
 }
