@@ -33,3 +33,17 @@ a two-way, always-open connection. HTTP request/response is too slow and one-way
 - We write reconnects, heartbeats and Rooms ourselves. If game Instances later need client
   prediction and lag compensation, Colyseus is the upgrade path behind the `Room`
   interface (see architecture.md).
+
+## Update (Phase 1): only logged-in users connect
+
+- The handshake reads the same `aurahouse_session` cookie as the HTTP API (browsers send
+  cookies with the WebSocket upgrade request) and checks it with `verifySession()` from
+  `core/auth.ts`, then loads the user from the database. No valid user → the gateway
+  answers a plain `HTTP 401` and closes the socket; if the database can't be reached, `503`.
+- We refuse **before** the upgrade instead of accepting and then closing with a WebSocket
+  close code: it is cheaper (no WebSocket is ever created) and a refused client can't send
+  even one message.
+- Accepted connections carry their user: `Connection.user = { id, displayName }`.
+- The browser hides the status of a refused upgrade from page code. So when a connection
+  attempt fails, the client asks `GET /api/auth/me`; a `401` there sends it back to the
+  login screen and stops the retries.

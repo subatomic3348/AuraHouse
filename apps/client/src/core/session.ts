@@ -51,6 +51,22 @@ export async function checkSession(): Promise<void> {
   }
 }
 
+// A quiet re-check of the session while the app is showing, used by net.ts when the
+// server refuses the realtime connection. The browser can't see why a WebSocket was
+// refused, so we ask /me: a 401 means the session expired or was removed, and we go to the
+// login screen (which unmounts the app and stops the reconnect loop). Unlike
+// checkSession() it never shows "Loading…", and any other answer (server down, 5xx)
+// changes nothing, so we stay in the app and net.ts keeps retrying.
+export async function revalidateSession(): Promise<void> {
+  try {
+    await apiGet<unknown>("/api/auth/me");
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) {
+      useSessionStore.setState({ status: "loggedOut", me: null });
+    }
+  }
+}
+
 // Log in. On success the server sets the cookie and we switch to the app. On failure it
 // throws (ApiError, or a network error) and the login form shows the message.
 export async function login(body: LoginBody): Promise<void> {

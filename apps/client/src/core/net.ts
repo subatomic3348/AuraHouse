@@ -5,11 +5,18 @@
 // - send(msg) sends one message.
 // - The connection state goes into useNetStore (core/store.ts) so the HUD can show it.
 //
+// Login: the server only accepts the socket with a valid session cookie (the browser sends
+// it with the handshake by itself). FeatureHost, which calls connectNet, only exists while
+// logged in, and logging out unmounts it, which closes the socket. If a connection
+// attempt fails, we ask the server whether we are still logged in (revalidateSession);
+// if not, the app switches to the login screen and the retries stop.
+//
 // Message routing: a message's type is "<feature>:<action>", so "debug:pong" goes to the
 // client feature named "debug" (its onMessage). "rt:error" is the gateway's own message
 // (the server rejected something we sent); core just logs it.
 import { MessageEnvelope } from "@aurahouse/protocol";
 import type { ClientFeature } from "./feature";
+import { revalidateSession } from "./session";
 import { useNetStore } from "./store";
 
 // Reconnect delays: 1 s, 2 s, 4 s, 8 s, then 10 s for every further try. Growing delays
@@ -44,9 +51,12 @@ export function connectNet(features: ClientFeature[]): () => void {
   function open() {
     const ws = new WebSocket(rtUrl());
     socket = ws;
+    // Did this socket ever connect? If not, the server refused it or is unreachable.
+    let opened = false;
     useNetStore.setState({ status: attempt === 0 ? "connecting" : "reconnecting", retryInMs: null });
 
     ws.onopen = () => {
+      opened = true;
       attempt = 0;
       useNetStore.setState({ status: "open", attempt: 0, retryInMs: null });
     };
@@ -58,6 +68,9 @@ export function connectNet(features: ClientFeature[]): () => void {
     ws.onclose = () => {
       if (socket === ws) socket = null;
       if (stopped) return; // we closed it on purpose
+      // Refused (e.g. session expired) and "server down" look the same from here: the
+      // browser hides the HTTP status. Ask /me; on 401 we get logged out and stopped.
+      if (!opened) void revalidateSession();
       attempt += 1;
       const delay = Math.min(FIRST_RETRY_MS * 2 ** (attempt - 1), MAX_RETRY_MS);
       useNetStore.setState({ status: "reconnecting", attempt, retryInMs: delay });

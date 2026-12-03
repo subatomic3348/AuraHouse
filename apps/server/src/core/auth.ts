@@ -5,8 +5,8 @@
 // every request to our site, and the server checks the signature. Nobody without
 // JWT_SECRET can make a valid token, so the user id inside it can be trusted.
 //
-// This lives in core (not in the auth feature) because the realtime gateway will also
-// need verifySession() to recognise users on /rt. Never log the token itself.
+// This lives in core (not in the auth feature) because the realtime gateway also uses
+// verifySession() to recognise users on /rt (core/realtime.ts). Never log the token itself.
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { SignJWT, jwtVerify } from "jose";
 import type { Config } from "./config";

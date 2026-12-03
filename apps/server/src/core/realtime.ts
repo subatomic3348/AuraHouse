@@ -7,6 +7,12 @@
 // the `ws` library, which finishes the handshake. From then on it is a two-way pipe of
 // messages, no longer HTTP.
 //
+// Who is connecting: that first HTTP request carries the browser's cookies, including the
+// session cookie set at login. Before handing the socket to `ws` we check it:
+//   0. Valid session for a user that exists? no -> plain HTTP 401, socket closed.
+// A refused client never gets a WebSocket, so it can't send a single message. An accepted
+// one gets a Connection with its `user` attached, which every handler receives.
+//
 // Every message goes through the same checks, in this order, before any feature code runs:
 //   1. Is it text JSON?                       no -> rt:error bad_json
 //   2. Is it an object with a string `type`?  no -> rt:error invalid_message
@@ -15,16 +21,28 @@
 // Only then is the handler called. A rejected message is answered and logged; the socket
 // stays open.
 import { randomUUID } from "node:crypto";
+import type { IncomingMessage } from "node:http";
+import type { Duplex } from "node:stream";
 import type { FastifyInstance } from "fastify";
 import { WebSocketServer, type WebSocket } from "ws";
 import { MessageEnvelope, type RtError } from "@aurahouse/protocol";
+import { SESSION_COOKIE } from "./auth";
 import type { FeatureContext, RealtimeHandler, ServerFeature } from "./feature";
+
+// The logged-in user behind a connection, checked once at the handshake.
+export type ConnectedUser = {
+  readonly id: string;
+  readonly displayName: string;
+};
 
 // What a feature sees of one connected client. Features never touch the `ws` socket
 // directly, so the transport can change later without changing them.
 export type Connection = {
-  // Random id, used in logs (and later as the key in a Room).
+  // Random id, used in logs (and later as the key in a Room). One user can have several
+  // connections (two tabs), so this is not the user id.
   readonly id: string;
+  // Who is on the other end. Always set: unauthenticated sockets are refused earlier.
+  readonly user: ConnectedUser;
   // Send one message to this client. It is turned into JSON here.
   send<M extends { type: string }>(msg: M): void;
 };
@@ -38,26 +56,61 @@ export function attachRealtime(app: FastifyInstance, ctx: FeatureContext, featur
   // maxPayload: bigger messages are refused and that socket is closed (code 1009).
   const wss = new WebSocketServer({ noServer: true, maxPayload: ctx.config.RT_MAX_MESSAGE_BYTES });
 
-  app.server.on("upgrade", (req, socket, head) => {
+  app.server.on("upgrade", async (req, socket, head) => {
     // req.url may carry a query string ("/rt?x=1"); compare only the path.
     const { pathname } = new URL(req.url ?? "/", "http://localhost");
     if (pathname !== PATH) {
       socket.destroy();
       return;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws));
+
+    // The check below waits for the database. If the client hangs up meanwhile, the raw
+    // socket emits "error"; without a listener Node would crash the whole server.
+    socket.on("error", (err) => app.log.debug({ err }, "realtime: socket error during handshake"));
+
+    let user: ConnectedUser | null;
+    try {
+      user = await authenticate(req);
+    } catch (err) {
+      app.log.error({ err }, "realtime: refused (could not check the session)");
+      refuse(socket, 503, "Service Unavailable");
+      return;
+    }
+    if (!user) {
+      // Never log the cookie or token, only the fact.
+      app.log.info("realtime: refused (not logged in)");
+      refuse(socket, 401, "Unauthorized");
+      return;
+    }
+    // The client may have given up while we were checking.
+    if (socket.destroyed) return;
+
+    wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, user));
   });
 
-  function onConnection(ws: WebSocket) {
+  // Who is this request from? Reads the session cookie from the raw Cookie header (there is
+  // no Fastify request here, so request.cookies doesn't exist) and checks it the same way
+  // GET /api/auth/me does. Returns null when not logged in.
+  async function authenticate(req: IncomingMessage): Promise<ConnectedUser | null> {
+    // parseCookie comes from @fastify/cookie, registered in http.ts.
+    const token = app.parseCookie(req.headers.cookie ?? "")[SESSION_COOKIE];
+    const userId = await ctx.sessions.verifySession(token);
+    if (!userId) return null;
+    // A valid token for a user that no longer exists counts as logged out.
+    return ctx.db.user.findUnique({ where: { id: userId }, select: { id: true, displayName: true } });
+  }
+
+  function onConnection(ws: WebSocket, user: ConnectedUser) {
     const conn: Connection = {
       id: randomUUID(),
+      user,
       send(msg) {
         // Only send while the socket is open; sending to a closing socket throws.
         if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
       },
     };
-    // A logger that adds the connection id to every line it writes.
-    const log = app.log.child({ conn: conn.id });
+    // A logger that adds the connection id and user id to every line it writes.
+    const log = app.log.child({ conn: conn.id, user: user.id });
     log.info("realtime: connected");
 
     const reject = (code: RtError["code"], message: string) => {
@@ -117,6 +170,14 @@ export function attachRealtime(app: FastifyInstance, ctx: FeatureContext, featur
   });
 
   app.log.info(`realtime: listening on ${PATH}, message types: ${[...handlers.keys()].join(", ") || "(none)"}`);
+}
+
+// Answer a handshake with a plain HTTP error and close the socket. The upgrade request
+// has no Fastify reply object, so we write the raw HTTP response text ourselves. Browsers
+// don't show this status to page code (the WebSocket just closes), but curl and DevTools do.
+function refuse(socket: Duplex, status: number, reason: string) {
+  if (socket.destroyed) return;
+  socket.end(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
 }
 
 // Build one lookup table, message type -> handler, from every enabled feature.
