@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { Canvas } from "@react-three/fiber";
 import type { ClientFeature } from "./feature";
 import { connectNet } from "./net";
+import { UserBar } from "./UserBar";
 
 export function FeatureHost({ features }: { features: ClientFeature[] }) {
   // Connect to /rt when the app appears; connectNet returns the cleanup that disconnects.
@@ -32,6 +33,9 @@ export function FeatureHost({ features }: { features: ClientFeature[] }) {
         }}
       >
         <h1 style={{ color: "white", margin: "0 0 8px" }}>AuraHouse</h1>
+        <div style={{ pointerEvents: "auto" }}>
+          <UserBar />
+        </div>
         {features.map(
           ({ name, HudLayer }) =>
             HudLayer && (
