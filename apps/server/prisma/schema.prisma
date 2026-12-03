@@ -21,4 +21,16 @@ model User {
   passwordHash String
   displayName  String
   createdAt    DateTime @default(now())
+  avatar       Avatar?
+}
+
+// A user's character. Exactly one per user, created at registration.
+// `appearance` is JSON (shape: AvatarAppearance in packages/protocol/src/avatar.ts), so the
+// customiser can add fields without a migration.
+model Avatar {
+  userId     String   @id @db.Uuid
+  // Deleting a user deletes their avatar too.
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appearance Json
+  updatedAt  DateTime @updatedAt
 }

@@ -1,6 +1,7 @@
 // Server entry point: load config, connect the database, build the app with the enabled
 // features, attach the realtime gateway (same port), start listening. This file (not
 // core) is where features get wired in.
+import { createSessions } from "./core/auth";
 import { config } from "./core/config";
 import { createDb } from "./core/db";
 import type { FeatureContext } from "./core/feature";
@@ -11,7 +12,7 @@ import { features } from "./features";
 // Prisma connects lazily: the first query opens a connection. So the server starts even
 // if Postgres is down, and /api/health reports it.
 const db = createDb(config);
-const ctx: FeatureContext = { config, db };
+const ctx: FeatureContext = { config, db, sessions: createSessions(config) };
 const app = buildApp(ctx, features);
 attachRealtime(app, ctx, features);
 

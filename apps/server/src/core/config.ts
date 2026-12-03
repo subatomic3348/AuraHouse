@@ -26,6 +26,19 @@ const configSchema = z.object({
   // Largest WebSocket message the server accepts, in bytes. A bigger one closes that
   // socket, so one client can't make the server buffer huge messages.
   RT_MAX_MESSAGE_BYTES: z.coerce.number().int().min(1024).default(65536),
+
+  // --- Auth (see docs/decisions/0009-auth-sessions.md) ---
+  // Secret that signs session tokens. No default: anyone who knows it can forge a login.
+  // Generate one with: openssl rand -base64 48
+  JWT_SECRET: z.string().min(32, "must be at least 32 characters"),
+  // How long a login lasts before the user must log in again.
+  SESSION_TTL_HOURS: z.coerce.number().int().min(1).default(168),
+  // bcrypt cost: each +1 doubles the time to hash (and to brute-force) a password.
+  BCRYPT_ROUNDS: z.coerce.number().int().min(10).max(15).default(12),
+  // Send the session cookie only over HTTPS. Must be true in production.
+  // (z.stringbool turns "true"/"false" strings into booleans; z.coerce.boolean would
+  // turn "false" into true.)
+  COOKIE_SECURE: z.stringbool().default(false),
 });
 
 export type Config = z.infer<typeof configSchema>;

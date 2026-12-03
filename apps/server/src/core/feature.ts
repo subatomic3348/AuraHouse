@@ -3,6 +3,7 @@
 // feature itself; src/index.ts passes in the list from features/index.ts.
 import type { FastifyInstance } from "fastify";
 import type { z } from "zod";
+import type { Sessions } from "./auth";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import type { Connection } from "./realtime";
@@ -11,6 +12,8 @@ import type { Connection } from "./realtime";
 export type FeatureContext = {
   config: Config;
   db: Db;
+  // Login sessions: set/clear the session cookie, find out who is logged in.
+  sessions: Sessions;
 };
 
 // One realtime message type a feature handles: the Zod schema the message must match,

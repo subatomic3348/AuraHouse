@@ -1,6 +1,7 @@
 // Builds the Fastify HTTP app: logger + the http routes of every feature it is given.
 // It does not start listening; index.ts does that. Keeping them apart lets tests call
 // app.inject() later without opening a real port.
+import cookie from "@fastify/cookie";
 import Fastify from "fastify";
 import type { FeatureContext, ServerFeature } from "./feature";
 
@@ -19,6 +20,10 @@ export function buildApp(ctx: FeatureContext, features: ServerFeature[]) {
           : undefined,
     },
   });
+
+  // Cookie support for every route: request.cookies, reply.setCookie / clearCookie.
+  // Registered before the features so all of them can use it.
+  app.register(cookie);
 
   // Run each feature's http part inside its own Fastify plugin (an isolated sub-app).
   // `prefix` puts every route the feature registers under /api/<name>.
