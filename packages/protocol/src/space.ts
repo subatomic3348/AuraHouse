@@ -20,3 +20,11 @@ export const SpaceInfo = z.strictObject({
   spawn: Vec3,
 });
 export type SpaceInfo = z.infer<typeof SpaceInfo>;
+
+// Where an avatar is and which way it faces. `position` is its feet; `rotation` is the
+// angle around the y axis in radians (0 = facing +z), always between -π and π.
+export const Pose = z.strictObject({
+  position: Vec3,
+  rotation: z.number().min(-Math.PI).max(Math.PI),
+});
+export type Pose = z.infer<typeof Pose>;

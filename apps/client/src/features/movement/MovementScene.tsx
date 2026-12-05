@@ -1,6 +1,7 @@
 // Movement SceneLayer: your own avatar in the current Space, WASD + Shift to move, and a
-// third-person camera that follows it. Client-side only for now (Phase 1 Task 5); Task 6
-// sends the position to the server and draws the other people.
+// third-person camera that follows it. About 15 times a second, if you moved, it sends your
+// pose to the server (movement:update); if the server refuses a move, it snaps you back.
+// Drawing the other people comes in Task 7.
 //
 // Everything that changes every frame (position, facing, walk cycle, camera) lives in refs
 // and is changed inside useFrame. React renders this component once; after that, the loop
@@ -9,7 +10,16 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Vector3, type Group } from "three";
-import { AVATAR_RADIUS, RUN_SPEED, WALK_SPEED, type AvatarAppearance, type SpaceInfo } from "@aurahouse/protocol";
+import {
+  MOVE_SEND_RATE_HZ,
+  RUN_SPEED,
+  WALK_SPEED,
+  walkableBounds,
+  type AvatarAppearance,
+  type MovementUpdate,
+  type SpaceInfo,
+} from "@aurahouse/protocol";
+import { send } from "../../core/net";
 import { useSessionStore } from "../../core/session";
 import { useSpaceStore } from "../../core/space";
 import {
@@ -18,11 +28,17 @@ import {
   LIMB_SWING_ANGLE,
   LIMB_SWING_PER_METER,
   MAX_FRAME_DT,
+  SEND_MIN_DISTANCE,
+  SEND_MIN_TURN,
   TURN_SHARPNESS,
 } from "./config";
+import { takeCorrection } from "./corrections";
 import { useKeys } from "./useKeys";
 import { useOrbitDrag } from "./useOrbitDrag";
 import { VoxelAvatar } from "./VoxelAvatar";
+
+// Seconds between two movement:update messages (1/15 s ≈ 67 ms).
+const SEND_INTERVAL = 1 / MOVE_SEND_RATE_HZ;
 
 // ---------- small maths helpers ----------
 
@@ -41,7 +57,10 @@ const wrapAngle = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI))
 
 // Move `current` a fraction t towards `target`, the short way round the circle. Without
 // wrapping, turning from 170° to -170° would spin 340° the long way instead of 20°.
-const turnTowards = (current: number, target: number, t: number) => current + wrapAngle(target - current) * t;
+// The result is wrapped too, so `facing` always stays between -π and π (the server only
+// accepts rotations in that range).
+const turnTowards = (current: number, target: number, t: number) =>
+  wrapAngle(current + wrapAngle(target - current) * t);
 
 // ---------- the component ----------
 
@@ -80,6 +99,8 @@ function LocalPlayer({ space, appearance }: { space: SpaceInfo; appearance: Avat
   const avatar = useRef<Group>(null);
   // Current limb swing angle, read by VoxelAvatar.
   const swing = useRef(0);
+  // The walkable box (same helper the server checks with). Only changes with the Space.
+  const bounds = walkableBounds(space);
 
   // All per-frame state in one ref. useRef's initial value is only used on the first
   // render, so this is created once.
@@ -94,6 +115,11 @@ function LocalPlayer({ space, appearance }: { space: SpaceInfo; appearance: Avat
     cameraTarget: new Vector3(space.spawn.x, space.spawn.y + CAMERA_TARGET_HEIGHT, space.spawn.z),
     // A scratch vector reused every frame, so we don't create garbage 60 times a second.
     scratch: new Vector3(),
+    // The pose we last sent to the server (the server starts us at spawn, facing 0, too),
+    // and the seconds since the last send check.
+    lastSentPosition: new Vector3(space.spawn.x, space.spawn.y, space.spawn.z),
+    lastSentFacing: 0,
+    sendTimer: 0,
   });
 
   // Runs once per rendered frame, before drawing. `delta` = seconds since the last frame.
@@ -103,6 +129,17 @@ function LocalPlayer({ space, appearance }: { space: SpaceInfo; appearance: Avat
     const dt = Math.min(delta, MAX_FRAME_DT);
     const held = keys.current;
     const { yaw, pitch, distance } = orbit.current;
+
+    // 0. Did the server refuse a move? Then it decides where we are: jump there, and count
+    //    it as already sent, so we don't echo it straight back.
+    const correction = takeCorrection();
+    if (correction) {
+      const c = correction.position;
+      p.set(c.x, c.y, c.z);
+      s.facing = correction.rotation;
+      s.lastSentPosition.copy(p);
+      s.lastSentFacing = s.facing;
+    }
 
     // 1. Input: which way do the keys point, in "screen" terms? ix = right, iz = forward.
     //    Each is -1, 0 or 1.
@@ -133,12 +170,12 @@ function LocalPlayer({ space, appearance }: { space: SpaceInfo; appearance: Avat
       const step = (running ? RUN_SPEED : WALK_SPEED) * dt;
 
       // 5. Floor bounds: the Space spans 0..size. Keep the avatar's centre at least its
-      //    radius away from each edge. Clamping x and z separately means that walking
+      //    radius away from each edge (walkableBounds, shared with the server). Clamping x and z separately means that walking
       //    diagonally into a wall slides along it instead of stopping dead.
       const oldX = p.x;
       const oldZ = p.z;
-      p.x = clamp(p.x + dx * step, AVATAR_RADIUS, space.size.x - AVATAR_RADIUS);
-      p.z = clamp(p.z + dz * step, AVATAR_RADIUS, space.size.z - AVATAR_RADIUS);
+      p.x = clamp(p.x + dx * step, bounds.min.x, bounds.max.x);
+      p.z = clamp(p.z + dz * step, bounds.min.z, bounds.max.z);
       movedMeters = Math.hypot(p.x - oldX, p.z - oldZ);
 
       // 6. Face the way we walk. atan2(dx, dz) is the angle of the direction (dx, dz)
@@ -178,6 +215,29 @@ function LocalPlayer({ space, appearance }: { space: SpaceInfo; appearance: Avat
       t.z + Math.cos(yaw) * horizontal,
     );
     camera.lookAt(t);
+
+    // 9. Tell the server, at most MOVE_SEND_RATE_HZ times a second and only if we moved or
+    //    turned. Uses the real `delta` (not the capped dt) so the rate is right even after
+    //    a slow frame. `%=` keeps the leftover time, so we really get ~15 per second.
+    s.sendTimer += delta;
+    if (s.sendTimer >= SEND_INTERVAL) {
+      s.sendTimer %= SEND_INTERVAL;
+      const moved = p.distanceTo(s.lastSentPosition) > SEND_MIN_DISTANCE;
+      const turned = Math.abs(wrapAngle(s.facing - s.lastSentFacing)) > SEND_MIN_TURN;
+      if (moved || turned) {
+        const msg = {
+          type: "movement:update",
+          position: { x: p.x, y: p.y, z: p.z },
+          rotation: s.facing,
+        } satisfies MovementUpdate;
+        // send() returns false while disconnected; then we keep the old "last sent" pose
+        // and try again on the next check.
+        if (send(msg)) {
+          s.lastSentPosition.copy(p);
+          s.lastSentFacing = s.facing;
+        }
+      }
+    }
   });
 
   return (

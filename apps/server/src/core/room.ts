@@ -1,6 +1,8 @@
 // A Room is one live Space held in memory: the connections currently inside that Space.
 // Messages for a Space go only to the connections in its Room, which is how (from Phase 2) a
-// gated Space stays private. Later tasks add per-frame state (positions...) and a tick.
+// gated Space stays private. It also holds each member's pose (where they stand, which way
+// they face): set to the spawn point on join, changed by the movement feature after it has
+// checked a move. Task 7 adds a tick that sends the poses to everyone.
 //
 // Nothing here is saved: when the server restarts, every Room starts empty and clients
 // join again. The Space itself (name, size, spawn) is in Postgres; the Room only keeps a copy.
@@ -11,7 +13,7 @@
 // When someone joins or leaves, every feature's `hooks["room:join"]` / `hooks["room:leave"]`
 // runs (see core/feature.ts). That is how presence (and later movement, chat) react to it
 // without the Room knowing about them.
-import type { SpaceInfo } from "@aurahouse/protocol";
+import type { Pose, SpaceInfo } from "@aurahouse/protocol";
 import type { ServerFeature } from "./feature";
 import type { Connection } from "./realtime";
 
@@ -33,6 +35,11 @@ export interface Room {
   // Send one message to everyone in the Room, optionally skipping one connection
   // (usually the one the message is about).
   broadcast<M extends { type: string }>(msg: M, except?: Connection): void;
+  // A member's current pose, or undefined if `conn` is not inside. The Room only stores
+  // it; checking whether a move is allowed is the movement feature's job.
+  poseOf(conn: Connection): Pose | undefined;
+  // Replace a member's pose. Does nothing if `conn` is not inside.
+  setPose(conn: Connection, pose: Pose): void;
 }
 
 // All open Rooms of this server process.
@@ -74,6 +81,8 @@ export function createRooms(features: ServerFeature[]): Rooms {
   function createRoom(space: SpaceInfo): Room {
     // Connection id -> Connection, for everyone inside.
     const members = new Map<string, Connection>();
+    // Connection id -> its pose, for everyone inside.
+    const poses = new Map<string, Pose>();
 
     const room: Room = {
       id: space.id,
@@ -90,6 +99,9 @@ export function createRooms(features: ServerFeature[]): Rooms {
         roomByConn.get(conn.id)?.leave(conn);
         members.set(conn.id, conn);
         roomByConn.set(conn.id, room);
+        // Everyone starts at the spawn point, facing +z. A copy, so changing one pose
+        // never changes the Space's spawn.
+        poses.set(conn.id, { position: { ...space.spawn }, rotation: 0 });
         conn.log.info({ spaceId: room.id, members: members.size }, "room: joined");
         // Hooks run after the lists are updated, so they see the Room as it is now.
         runHooks("room:join", room, conn);
@@ -98,6 +110,7 @@ export function createRooms(features: ServerFeature[]): Rooms {
       leave(conn) {
         if (!members.delete(conn.id)) return;
         roomByConn.delete(conn.id);
+        poses.delete(conn.id);
         conn.log.info({ spaceId: room.id, members: members.size }, "room: left");
         runHooks("room:leave", room, conn);
       },
@@ -106,6 +119,11 @@ export function createRooms(features: ServerFeature[]): Rooms {
         for (const member of members.values()) {
           if (member.id !== except?.id) member.send(msg);
         }
+      },
+
+      poseOf: (conn) => poses.get(conn.id),
+      setPose(conn, pose) {
+        if (members.has(conn.id)) poses.set(conn.id, pose);
       },
     };
     return room;

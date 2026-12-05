@@ -33,3 +33,9 @@ export const TURN_SHARPNESS = 15;
 // cycle pass per meter walked. Tied to distance, so running swings faster for free.
 export const LIMB_SWING_ANGLE = 0.6;
 export const LIMB_SWING_PER_METER = 3.5;
+
+// --- Sending to the server ---
+// Smallest change worth a movement:update. Below these, the pose counts as "not moved",
+// so standing still sends nothing (the avatar's turn smoothing never quite reaches 0).
+export const SEND_MIN_DISTANCE = 0.001; // meters
+export const SEND_MIN_TURN = 0.01; // radians (about half a degree)
