@@ -20,10 +20,12 @@
 //   4. Does it match that handler's schema?   no -> rt:error invalid_message
 // Only then is the handler called. A rejected message is answered and logged; the socket
 // stays open.
+//
+// When the socket closes, the connection is taken out of its Room (core/room.ts).
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
-import type { FastifyInstance } from "fastify";
+import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import { WebSocketServer, type WebSocket } from "ws";
 import { MessageEnvelope, type RtError } from "@aurahouse/protocol";
 import { SESSION_COOKIE } from "./auth";
@@ -43,6 +45,9 @@ export type Connection = {
   readonly id: string;
   // Who is on the other end. Always set: unauthenticated sockets are refused earlier.
   readonly user: ConnectedUser;
+  // Logger that adds the connection id and user id to every line. Use it for anything
+  // about this connection, so its log lines can be found together.
+  readonly log: FastifyBaseLogger;
   // Send one message to this client. It is turned into JSON here.
   send<M extends { type: string }>(msg: M): void;
 };
@@ -101,16 +106,18 @@ export function attachRealtime(app: FastifyInstance, ctx: FeatureContext, featur
   }
 
   function onConnection(ws: WebSocket, user: ConnectedUser) {
+    const id = randomUUID();
+    // A logger that adds the connection id and user id to every line it writes.
+    const log = app.log.child({ conn: id, user: user.id });
     const conn: Connection = {
-      id: randomUUID(),
+      id,
       user,
+      log,
       send(msg) {
         // Only send while the socket is open; sending to a closing socket throws.
         if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
       },
     };
-    // A logger that adds the connection id and user id to every line it writes.
-    const log = app.log.child({ conn: conn.id, user: user.id });
     log.info("realtime: connected");
 
     const reject = (code: RtError["code"], message: string) => {
@@ -159,7 +166,16 @@ export function attachRealtime(app: FastifyInstance, ctx: FeatureContext, featur
     // Socket-level errors (e.g. a message over maxPayload). ws closes the socket itself;
     // without this listener Node would treat the error as unhandled and crash.
     ws.on("error", (err) => log.warn({ err }, "realtime: socket error"));
-    ws.on("close", (code) => log.info({ code }, "realtime: disconnected"));
+    ws.on("close", (code) => {
+      log.info({ code }, "realtime: disconnected");
+      // A closed connection is gone from its Room too, so the others hear that it left.
+      // This runs outside any message handler, so a failing room:leave hook is caught here.
+      try {
+        ctx.rooms.leaveAll(conn);
+      } catch (err) {
+        log.error({ err }, "realtime: leaving the room failed");
+      }
+    });
   }
 
   // On shutdown (app.close() in index.ts), close every open socket too. Upgraded sockets

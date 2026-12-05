@@ -139,6 +139,7 @@ Gated orgs return **404, not 403**, to non-members, at every layer.
 - `docker compose up -d`: start Postgres (`docker compose stop` to stop it)
 - `pnpm --filter server db:migrate`: apply migrations; after editing `schema.prisma`,
   add `--name <what-changed>` to create a new one
+- `pnpm --filter server db:seed`: create (or update) the Lobby Space; safe to run again
 - `pnpm --filter server db:studio`: browse and edit the database in the browser
 
 (Keep this list in sync when scripts change.)

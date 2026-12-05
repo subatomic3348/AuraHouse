@@ -10,7 +10,9 @@ if (existsSync(".env")) {
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
-  migrations: { path: "prisma/migrations" },
+  // `seed` is what `prisma db seed` (our db:seed script) runs. Prisma 7 never runs it
+  // by itself, not even after a migration.
+  migrations: { path: "prisma/migrations", seed: "tsx prisma/seed.ts" },
   // Optional on purpose: `prisma generate` (run after every `pnpm install`) doesn't need
   // a database, so a fresh clone without .env still installs. `migrate` will complain
   // clearly if it's missing.

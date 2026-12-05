@@ -7,6 +7,7 @@ import type { Sessions } from "./auth";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import type { Connection } from "./realtime";
+import type { Room, Rooms } from "./room";
 
 // What core hands to every feature: shared services it may use.
 export type FeatureContext = {
@@ -14,6 +15,8 @@ export type FeatureContext = {
   db: Db;
   // Login sessions: set/clear the session cookie, find out who is logged in.
   sessions: Sessions;
+  // The live Spaces in memory: open one, find the Room a connection is in.
+  rooms: Rooms;
 };
 
 // One realtime message type a feature handles: the Zod schema the message must match,
@@ -44,5 +47,10 @@ export type ServerFeature = {
   // Realtime message handlers, keyed by message type. Every type must start with
   // "<name>:" (e.g. "debug:ping"); the gateway refuses to start otherwise.
   realtime?: Record<string, RealtimeHandler>;
-  // `hooks` (room:join, room:leave, room:tick) are added once Rooms are implemented.
+  // Called by core/room.ts when a connection joins or leaves a Room, after the member list
+  // is updated. `room:tick` comes with movement.
+  hooks?: {
+    "room:join"?: (room: Room, conn: Connection) => void;
+    "room:leave"?: (room: Room, conn: Connection) => void;
+  };
 };

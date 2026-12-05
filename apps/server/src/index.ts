@@ -7,12 +7,13 @@ import { createDb } from "./core/db";
 import type { FeatureContext } from "./core/feature";
 import { buildApp } from "./core/http";
 import { attachRealtime } from "./core/realtime";
+import { createRooms } from "./core/room";
 import { features } from "./features";
 
 // Prisma connects lazily: the first query opens a connection. So the server starts even
 // if Postgres is down, and /api/health reports it.
 const db = createDb(config);
-const ctx: FeatureContext = { config, db, sessions: createSessions(config) };
+const ctx: FeatureContext = { config, db, sessions: createSessions(config), rooms: createRooms(features) };
 const app = buildApp(ctx, features);
 attachRealtime(app, ctx, features);
 

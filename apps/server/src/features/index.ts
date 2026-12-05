@@ -3,5 +3,6 @@
 import type { ServerFeature } from "../core/feature";
 import { auth } from "./auth";
 import { debug } from "./debug";
+import { presence } from "./presence";
 
-export const features: ServerFeature[] = [debug, auth];
+export const features: ServerFeature[] = [debug, auth, presence];
