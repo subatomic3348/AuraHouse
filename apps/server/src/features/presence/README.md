@@ -9,7 +9,13 @@ connection in the Lobby, and uses the `room:join` / `room:leave` hooks to tell e
 ## Realtime messages
 
 Schemas in `packages/protocol/src/presence.ts`. A member is
-`{ id, userId, displayName }`, where `id` is the connection id (two tabs = two members).
+`{ id, userId, displayName }`, where `id` is the connection id.
+
+**One avatar per user, newest tab wins.** On `presence:join`, any other connection of the
+same user in the Room is taken out of it (others get `presence:leave` as usual) and closed
+with WebSocket close code `RT_CLOSE_REPLACED` (4001, in `packages/protocol/src/rt.ts`). That
+tab stops reconnecting and offers "Use here". Phase 1 only checks the Room being joined;
+with several Spaces (Phase 2) the check must cover every Room.
 
 - `presence:join` (client → server): `{ type }`. Put me in the Lobby. Sent again after every
   reconnect. Ignored if already inside.

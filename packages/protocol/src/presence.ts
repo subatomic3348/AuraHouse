@@ -6,8 +6,8 @@
 import { z } from "zod";
 import { SpaceInfo } from "./space";
 
-// One person in a Space. `id` is their connection id, not their user id: the same user in
-// two tabs is two members (and later two avatars).
+// One person in a Space. `id` is their connection id, not their user id. A user is in a Space
+// at most once: joining from a new tab replaces the old one (see the server presence README).
 export const PresenceMember = z.strictObject({
   id: z.string(),
   userId: z.string(),

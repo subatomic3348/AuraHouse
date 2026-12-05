@@ -1,11 +1,13 @@
 // Presence feature: puts a connection into the Lobby when the client asks, and tells everyone
 // in the Room who is there.
-//   presence:join (client asks)  -> look up the Lobby, rooms.open(...).join(conn)
+//   presence:join (client asks)  -> look up the Lobby; if this user is already inside from
+//                                   another tab, remove that one; rooms.open(...).join(conn)
 //   room:join hook               -> presence:state to the newcomer, presence:join to the others
 //   room:leave hook              -> presence:leave to the others
 // Joining and leaving themselves are core's job (core/room.ts); this feature only reacts.
 import {
   PresenceJoinRequest,
+  RT_CLOSE_REPLACED,
   type PresenceJoined,
   type PresenceLeft,
   type PresenceMember,
@@ -15,6 +17,7 @@ import {
 import type { Db } from "../../core/db";
 import { defineHandler, type ServerFeature } from "../../core/feature";
 import type { Connection } from "../../core/realtime";
+import type { Room } from "../../core/room";
 
 // Phase 1 has one hard-coded Space, created by prisma/seed.ts. Phase 2 replaces this lookup
 // with a spaceId from the client plus canAccessSpace().
@@ -39,14 +42,30 @@ function toMember(conn: Connection): PresenceMember {
   return { id: conn.id, userId: conn.user.id, displayName: conn.user.displayName };
 }
 
+// One avatar per user: the newest tab wins. Every other connection of the same user in this
+// Room leaves it right away (so nobody, not even the new tab, sees a duplicate for a moment)
+// and is closed with RT_CLOSE_REPLACED, so that tab shows a message instead of reconnecting.
+// Phase 1 has one Space, so looking in this Room is enough; with several Spaces (Phase 2)
+// this must look in every Room.
+function replaceOlderTabs(room: Room, conn: Connection) {
+  for (const other of room.members()) {
+    if (other.id === conn.id || other.user.id !== conn.user.id) continue;
+    other.log.info({ replacedBy: conn.id }, "presence: replaced by a newer tab");
+    room.leave(other);
+    other.close(RT_CLOSE_REPLACED, "opened in another tab");
+  }
+}
+
 export const presence: ServerFeature = {
   name: "presence",
 
   realtime: {
     "presence:join": defineHandler(PresenceJoinRequest, async (_msg, conn, { db, rooms }) => {
       const lobby = await findLobby(db);
+      const room = rooms.open(lobby);
+      replaceOlderTabs(room, conn);
       // Does nothing if this connection is already in the Lobby.
-      rooms.open(lobby).join(conn);
+      room.join(conn);
     }),
   },
 

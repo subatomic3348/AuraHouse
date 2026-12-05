@@ -18,9 +18,11 @@ export function RealtimePanel() {
   const text =
     status === "open"
       ? "Realtime connected"
-      : status === "connecting"
-        ? "Realtime connecting…"
-        : `Realtime reconnecting (attempt ${attempt}${retryInMs ? `, next try in ${retryInMs / 1000} s` : ""})`;
+      : status === "replaced"
+        ? "Realtime closed (open in another tab)"
+        : status === "connecting"
+          ? "Realtime connecting…"
+          : `Realtime reconnecting (attempt ${attempt}${retryInMs ? `, next try in ${retryInMs / 1000} s` : ""})`;
 
   function ping() {
     // sentAt goes to the server and comes back in the pong; the difference with the time

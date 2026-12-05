@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { Canvas } from "@react-three/fiber";
 import type { ClientFeature } from "./feature";
 import { connectNet } from "./net";
+import { ReplacedNotice } from "./ReplacedNotice";
 import { UserBar } from "./UserBar";
 
 export function FeatureHost({ features }: { features: ClientFeature[] }) {
@@ -51,6 +52,8 @@ export function FeatureHost({ features }: { features: ClientFeature[] }) {
             ),
         )}
       </main>
+
+      <ReplacedNotice />
     </>
   );
 }

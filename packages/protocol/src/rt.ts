@@ -24,3 +24,10 @@ export type RtError = z.infer<typeof RtError>;
 // the last tick (e.g. movement:snapshot). 20 Hz = every 50 ms. Shared, so the client knows
 // how far apart snapshots are meant to be.
 export const SERVER_TICK_RATE_HZ = 20;
+
+// WebSocket close code the server uses when this connection was replaced: the same user
+// joined from another tab or device, and only one avatar per user is allowed. (A close code
+// is a number sent with the close, saying why; 4000-4999 are free for apps to define.)
+// The client must not reconnect on its own after this, or the two tabs would keep taking
+// the place from each other.
+export const RT_CLOSE_REPLACED = 4001;

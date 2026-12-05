@@ -53,6 +53,9 @@ export type Connection = {
   readonly log: FastifyBaseLogger;
   // Send one message to this client. It is turned into JSON here.
   send<M extends { type: string }>(msg: M): void;
+  // Close the connection, telling the client why with a close code (e.g. RT_CLOSE_REPLACED)
+  // and a short reason. The usual cleanup (leaving the Room) follows when it has closed.
+  close(code: number, reason: string): void;
 };
 
 const PATH = "/rt";
@@ -128,6 +131,10 @@ export function attachRealtime(app: FastifyInstance, ctx: FeatureContext, featur
         // Only send while the socket is open; sending to a closing socket throws.
         if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
       },
+      close(code, reason) {
+        log.info({ code, reason }, "realtime: closing");
+        ws.close(code, reason);
+      },
     };
     log.info("realtime: connected");
 
@@ -137,6 +144,9 @@ export function attachRealtime(app: FastifyInstance, ctx: FeatureContext, featur
     };
 
     ws.on("message", async (data, isBinary) => {
+      // Closing (we called close()): ignore anything the client still sends. A tab that was
+      // just replaced must not be able to act any more, e.g. join again and kick the new tab.
+      if (ws.readyState !== ws.OPEN) return;
       // 1. Text JSON?
       if (isBinary) return reject("bad_json", "binary frames are not supported");
       let raw: unknown;

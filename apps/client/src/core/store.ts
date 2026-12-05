@@ -13,7 +13,10 @@ export type NetStatus =
   // Connected: messages can be sent.
   | "open"
   // Lost the connection (or never got it); waiting to try again.
-  | "reconnecting";
+  | "reconnecting"
+  // The server closed us because this user opened AuraHouse in another tab (only one avatar
+  // per user). No automatic retry; reconnectNet() ("Use here") takes the place back.
+  | "replaced";
 
 type NetState = {
   status: NetStatus;
