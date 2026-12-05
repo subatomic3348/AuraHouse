@@ -47,10 +47,12 @@ export type ServerFeature = {
   // Realtime message handlers, keyed by message type. Every type must start with
   // "<name>:" (e.g. "debug:ping"); the gateway refuses to start otherwise.
   realtime?: Record<string, RealtimeHandler>;
-  // Called by core/room.ts when a connection joins or leaves a Room, after the member list
-  // is updated. `room:tick` comes with movement.
+  // Called by core/room.ts. `room:join` / `room:leave`: a connection joined or left a Room,
+  // after the member list is updated. `room:tick`: SERVER_TICK_RATE_HZ times a second, once
+  // per Room that has people in it; the place to send out what changed since the last tick.
   hooks?: {
     "room:join"?: (room: Room, conn: Connection) => void;
     "room:leave"?: (room: Room, conn: Connection) => void;
+    "room:tick"?: (room: Room) => void;
   };
 };

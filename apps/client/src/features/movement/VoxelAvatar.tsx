@@ -15,6 +15,8 @@ import { useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
 import type { AvatarAppearance } from "@aurahouse/protocol";
+import { LIMB_SWING_ANGLE, LIMB_SWING_PER_METER, TURN_SHARPNESS } from "./config";
+import { damp } from "./math";
 
 const LEG_COLOR = "#2d3142";
 const EYE_COLOR = "#1b1b1b";
@@ -31,14 +33,31 @@ function Box({ size, position, color }: { size: Vec; position: Vec; color: strin
   );
 }
 
+// The walk cycle of one avatar: how far through it the limbs are (radians, grows as it
+// walks) and the resulting swing angle that VoxelAvatar shows.
+export type WalkCycle = { phase: number; swing: number };
+
+// Advance a walk cycle by one frame. The swing is a sine wave driven by distance walked, not
+// by time, so legs go faster when running and stop when the avatar stops (or walks into a
+// wall). Used for your own avatar and for the others alike.
+export function stepWalkCycle(walk: WalkCycle, movedMeters: number, dt: number) {
+  if (movedMeters > 0) {
+    walk.phase += movedMeters * LIMB_SWING_PER_METER;
+    walk.swing = Math.sin(walk.phase) * LIMB_SWING_ANGLE;
+  } else {
+    walk.phase = 0;
+    walk.swing *= 1 - damp(TURN_SHARPNESS, dt); // ease limbs back to straight
+  }
+}
+
 type Props = {
   appearance: AvatarAppearance;
-  // Current limb swing angle in radians, written by the movement loop. A ref, so changing
+  // The walk cycle, advanced by the movement loop with stepWalkCycle. A ref, so changing
   // it every frame never re-renders this component.
-  swing: RefObject<number>;
+  walk: RefObject<WalkCycle>;
 };
 
-export function VoxelAvatar({ appearance, swing }: Props) {
+export function VoxelAvatar({ appearance, walk }: Props) {
   const leftLeg = useRef<Group>(null);
   const rightLeg = useRef<Group>(null);
   const leftArm = useRef<Group>(null);
@@ -47,7 +66,7 @@ export function VoxelAvatar({ appearance, swing }: Props) {
   // Every frame: copy the swing angle onto the limbs. Opposite arm and leg swing together
   // (left leg forward = right arm forward), like people walk.
   useFrame(() => {
-    const a = swing.current;
+    const a = walk.current.swing;
     if (leftLeg.current) leftLeg.current.rotation.x = a;
     if (rightLeg.current) rightLeg.current.rotation.x = -a;
     if (leftArm.current) leftArm.current.rotation.x = -a;

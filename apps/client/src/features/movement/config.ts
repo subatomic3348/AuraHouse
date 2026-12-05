@@ -39,3 +39,11 @@ export const LIMB_SWING_PER_METER = 3.5;
 // so standing still sends nothing (the avatar's turn smoothing never quite reaches 0).
 export const SEND_MIN_DISTANCE = 0.001; // meters
 export const SEND_MIN_TURN = 0.01; // radians (about half a degree)
+
+// --- Other players (see remotes.ts) ---
+// How much each snapshot moves our estimate of the server's clock (0..1). Small = calm: one
+// late snapshot barely shifts it, so network jitter doesn't make other avatars jerk.
+export const CLOCK_OFFSET_SMOOTHING = 0.1;
+// A snapshot arriving more than this many ticks after the previous one for the same player
+// means they were standing still in between (the server only sends changes).
+export const IDLE_GAP_TICKS = 1.5;

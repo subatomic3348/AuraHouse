@@ -3,7 +3,9 @@
 //
 //   movement:update   client -> server  "I am here now" (about 15 times a second, only when moved)
 //   movement:correct  server -> client  "no, you are here" (the move was impossible)
+//   movement:snapshot server -> client  "here is where the others are now" (every tick)
 import { z } from "zod";
+import { AvatarAppearance } from "./avatar";
 import { Pose, Vec3, type SpaceInfo } from "./space";
 
 // How fast an avatar walks, and runs while Shift is held, in meters (= voxels) per second.
@@ -16,6 +18,11 @@ export const AVATAR_RADIUS = 0.4;
 
 // How many movement:update messages the client sends per second, at most.
 export const MOVE_SEND_RATE_HZ = 15;
+
+// How far in the past the client draws other avatars, in milliseconds. With snapshots every
+// 50 ms (SERVER_TICK_RATE_HZ), 100 ms means there are usually two snapshots around the moment
+// being drawn, so the client can slide smoothly between them even if one arrives late.
+export const INTERPOLATION_DELAY_MS = 100;
 
 // Server speed check (see the server movement feature's README, "movement budget").
 // Allowed speed = RUN_SPEED × this. The 25% extra absorbs timing noise (frame times,
@@ -50,6 +57,27 @@ export const MovementCorrect = Pose.extend({
 });
 export type MovementCorrect = z.infer<typeof MovementCorrect>;
 
-// Any movement message the server sends. Task 7 adds the snapshot of others here.
-export const MovementServerMessage = z.discriminatedUnion("type", [MovementCorrect]);
+// One other player inside a snapshot. `id` is their member (connection) id, the same one
+// presence uses. `appearance` is only there the first time you hear about this player
+// (it never changes while they are connected), so snapshots stay small.
+export const SnapshotPlayer = Pose.extend({
+  id: z.string(),
+  appearance: AvatarAppearance.optional(),
+});
+export type SnapshotPlayer = z.infer<typeof SnapshotPlayer>;
+
+// Server -> client, at most once per tick: the other players who moved since the last tick,
+// and the ones who left. Players who stood still are not in it. `time` is the server's clock
+// (Date.now()) when the tick ran; the client uses it to space the snapshots out evenly.
+// Right after you join, you get one with *everyone* else in it, so standing players show up.
+export const MovementSnapshot = z.strictObject({
+  type: z.literal("movement:snapshot"),
+  time: z.number(),
+  players: z.array(SnapshotPlayer),
+  left: z.array(z.string()),
+});
+export type MovementSnapshot = z.infer<typeof MovementSnapshot>;
+
+// Any movement message the server sends.
+export const MovementServerMessage = z.discriminatedUnion("type", [MovementCorrect, MovementSnapshot]);
 export type MovementServerMessage = z.infer<typeof MovementServerMessage>;

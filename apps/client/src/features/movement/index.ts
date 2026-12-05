@@ -1,9 +1,11 @@
 // Movement feature: your own voxel avatar, WASD + Shift to move, a third-person follow
-// camera, and the Space's floor bounds. The scene sends your pose to the server
-// (movement:update); onMessage handles the server's answer when it refuses a move.
+// camera, the Space's floor bounds, and everyone else's avatars. The scene sends your pose
+// to the server (movement:update); onMessage handles a refused move (movement:correct) and
+// the others' poses (movement:snapshot).
 import { MovementServerMessage } from "@aurahouse/protocol";
 import type { ClientFeature } from "../../core/feature";
 import { setCorrection } from "./corrections";
+import { applySnapshot } from "./remotes";
 import { MovementScene } from "./MovementScene";
 
 export const movement: ClientFeature = {
@@ -22,6 +24,9 @@ export const movement: ClientFeature = {
       case "movement:correct":
         console.info(`[movement] server corrected you (${msg.reason})`);
         setCorrection({ position: msg.position, rotation: msg.rotation });
+        break;
+      case "movement:snapshot":
+        applySnapshot(msg);
         break;
     }
   },

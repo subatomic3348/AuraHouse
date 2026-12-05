@@ -2,7 +2,8 @@
 
 The server is the authority on where everyone stands. Clients report their pose; this
 feature checks it and stores the good ones in the Room (`room.setPose`). The Room itself
-(core) puts every newcomer at the Space's spawn point.
+(core) puts every newcomer at the Space's spawn point. Every tick (core calls `room:tick`
+`SERVER_TICK_RATE_HZ` = 20 times a second) it sends each client the others who moved.
 
 ## Realtime messages
 
@@ -14,6 +15,21 @@ Schemas and shared numbers in `packages/protocol/src/movement.ts`. A pose is
 - `movement:correct` (server → that client): `{ type, position, rotation, reason }`. The move
   was refused; snap back to this pose (the last accepted one). `reason` is `out_of_bounds`
   or `too_fast`.
+- `movement:snapshot` (server → client): `{ type, time, players, left }`. `players` are the
+  _other_ members whose pose changed since the last tick, each `{ id, position, rotation,
+appearance? }`; `left` are member ids that left. `time` is the server's `Date.now()`.
+  `appearance` is only included the first time a client hears about that player.
+
+## Snapshots
+
+- On `room:join`, the newcomer immediately gets one snapshot with **everyone** else (pose and
+  appearance), so people standing still show up too. The newcomer is marked _changed_ and
+  _fresh_, so the next tick tells the others about it, appearance included.
+- An accepted `movement:update` marks the sender _changed_.
+- On `room:tick`, the changed members of that Room are collected (and unmarked). Each member
+  gets one snapshot of those minus itself, plus who left. A member with nothing to hear about
+  gets nothing, so a quiet Room sends no traffic.
+- The appearance comes from `conn.user.appearance`, loaded once at the `/rt` handshake.
 
 ## Checks, in order
 

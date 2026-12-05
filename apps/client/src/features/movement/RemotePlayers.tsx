@@ -1,0 +1,56 @@
+// The other people in the Space, drawn as voxel avatars ~100 ms in the past (see remotes.ts).
+//
+// React only decides *which* avatars exist (one per entry in useRemoteStore). Where each one
+// stands is set every frame inside useFrame, straight on the three.js group, like your own
+// avatar in MovementScene: no React re-render per movement.
+import { useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import type { Group } from "three";
+import type { AvatarAppearance } from "@aurahouse/protocol";
+import { MAX_FRAME_DT } from "./config";
+import { remoteRenderTime, sampleRemote, useRemoteStore, type MutablePose } from "./remotes";
+import { stepWalkCycle, VoxelAvatar, type WalkCycle } from "./VoxelAvatar";
+
+export function RemotePlayers() {
+  const players = useRemoteStore((s) => s.players);
+  return (
+    <>
+      {Object.entries(players).map(([id, appearance]) => (
+        <RemotePlayer key={id} id={id} appearance={appearance} />
+      ))}
+    </>
+  );
+}
+
+function RemotePlayer({ id, appearance }: { id: string; appearance: AvatarAppearance }) {
+  const group = useRef<Group>(null);
+  const walk = useRef<WalkCycle>({ phase: 0, swing: 0 });
+  // A reusable pose that sampleRemote writes into, and where we drew them last frame
+  // (`drawn` is false before the first frame). Reused objects: no garbage 60 times a second.
+  const pose = useRef<MutablePose>({ x: 0, y: 0, z: 0, rotation: 0 });
+  const previous = useRef({ drawn: false, x: 0, z: 0 });
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, MAX_FRAME_DT);
+    const p = pose.current;
+    if (!group.current || !sampleRemote(id, remoteRenderTime(), p)) return;
+
+    group.current.position.set(p.x, p.y, p.z);
+    group.current.rotation.y = p.rotation;
+
+    // Swing the limbs by how far they moved since last frame, exactly like your own avatar.
+    // That distance comes from the interpolated poses, so the legs move when they do.
+    const prev = previous.current;
+    const movedMeters = prev.drawn ? Math.hypot(p.x - prev.x, p.z - prev.z) : 0;
+    prev.drawn = true;
+    prev.x = p.x;
+    prev.z = p.z;
+    stepWalkCycle(walk.current, movedMeters, dt);
+  });
+
+  return (
+    <group ref={group}>
+      <VoxelAvatar appearance={appearance} walk={walk} />
+    </group>
+  );
+}

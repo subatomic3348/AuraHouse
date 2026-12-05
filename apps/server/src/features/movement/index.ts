@@ -1,8 +1,11 @@
 // Movement feature (server): checks every position a client reports, stores the good ones
-// in the Room, and snaps the client back when a move is impossible.
+// in the Room, snaps the client back when a move is impossible, and every tick tells each
+// client where the others are.
 //   movement:update (client)  -> in bounds? within the movement budget?
-//                                  yes -> room.setPose(...)
+//                                  yes -> room.setPose(...), remember "this one changed"
 //                                  no  -> movement:correct to that client, pose unchanged
+//   room:join                 -> movement:snapshot of everyone else, to the newcomer
+//   room:tick (every 50 ms)   -> movement:snapshot of who changed / left, to each member
 // The numbers (speeds, radius, tolerance) come from @aurahouse/protocol, the same ones the
 // client walks with, so an honest client is never corrected.
 import {
@@ -12,7 +15,9 @@ import {
   RUN_SPEED,
   walkableBounds,
   type MovementCorrect,
+  type MovementSnapshot,
   type Pose,
+  type SnapshotPlayer,
   type Vec3,
 } from "@aurahouse/protocol";
 import { defineHandler, type ServerFeature } from "../../core/feature";
@@ -33,6 +38,21 @@ type Budget = { meters: number; refilledAt: number };
 // Connection id -> its budget. Only this feature's bookkeeping, so it lives here, not in the
 // Room. Reset when a connection joins a Room, deleted when it leaves.
 const budgets = new Map<string, Budget>();
+
+// What the next tick must send. All three are emptied by the tick of their Room.
+//   changed  connection ids whose pose changed (or who just joined, at the spawn point)
+//   fresh    connection ids that just joined: others haven't seen their appearance yet
+//   left     Room id -> member ids that left, so clients remove their avatars
+const changed = new Set<string>();
+const fresh = new Set<string>();
+const left = new Map<string, string[]>();
+
+// One member as others see them in a snapshot. Never put the whole Connection in a message.
+function toPlayer(room: Room, conn: Connection, withAppearance: boolean): SnapshotPlayer | null {
+  const pose = room.poseOf(conn);
+  if (!pose) return null;
+  return withAppearance ? { id: conn.id, ...pose, appearance: conn.user.appearance } : { id: conn.id, ...pose };
+}
 
 function fullBudget(): Budget {
   return { meters: MAX_BUDGET, refilledAt: Date.now() };
@@ -96,16 +116,56 @@ export const movement: ServerFeature = {
 
       budget.meters -= meters;
       room.setPose(conn, next);
+      changed.add(conn.id);
     }),
   },
 
   hooks: {
-    // A fresh start at the spawn point gets a fresh budget.
-    "room:join"(_room, conn) {
+    "room:join"(room, conn) {
+      // A fresh start at the spawn point gets a fresh budget.
       budgets.set(conn.id, fullBudget());
+      // The newcomer gets everyone else right away, standing or not, with their looks.
+      const players: SnapshotPlayer[] = [];
+      for (const member of room.members()) {
+        if (member.id === conn.id) continue;
+        const player = toPlayer(room, member, true);
+        if (player) players.push(player);
+      }
+      conn.send({ type: "movement:snapshot", time: Date.now(), players, left: [] } satisfies MovementSnapshot);
+      // Everyone else hears about the newcomer (and how it looks) on the next tick.
+      changed.add(conn.id);
+      fresh.add(conn.id);
     },
-    "room:leave"(_room, conn) {
+
+    "room:leave"(room, conn) {
       budgets.delete(conn.id);
+      changed.delete(conn.id);
+      fresh.delete(conn.id);
+      const ids = left.get(room.id) ?? [];
+      ids.push(conn.id);
+      left.set(room.id, ids);
+    },
+
+    "room:tick"(room) {
+      // 1. Who in this Room changed since the last tick? Take them out of the sets as we go.
+      const players: SnapshotPlayer[] = [];
+      for (const member of room.members()) {
+        if (!changed.delete(member.id)) continue;
+        const player = toPlayer(room, member, fresh.delete(member.id));
+        if (player) players.push(player);
+      }
+      const gone = left.get(room.id) ?? [];
+      left.delete(room.id);
+      if (players.length === 0 && gone.length === 0) return;
+
+      // 2. Each member gets one message: the changes of everyone except themselves. Nothing
+      //    to tell (only they moved)? Then nothing is sent.
+      const time = Date.now();
+      for (const member of room.members()) {
+        const others = players.filter((p) => p.id !== member.id);
+        if (others.length === 0 && gone.length === 0) continue;
+        member.send({ type: "movement:snapshot", time, players: others, left: gone } satisfies MovementSnapshot);
+      }
     },
   },
 };

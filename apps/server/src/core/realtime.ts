@@ -27,7 +27,7 @@ import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import { WebSocketServer, type WebSocket } from "ws";
-import { MessageEnvelope, type RtError } from "@aurahouse/protocol";
+import { AvatarAppearance, defaultAppearance, MessageEnvelope, type RtError } from "@aurahouse/protocol";
 import { SESSION_COOKIE } from "./auth";
 import type { FeatureContext, RealtimeHandler, ServerFeature } from "./feature";
 
@@ -35,6 +35,9 @@ import type { FeatureContext, RealtimeHandler, ServerFeature } from "./feature";
 export type ConnectedUser = {
   readonly id: string;
   readonly displayName: string;
+  // How their avatar looks. Loaded once here, so the Room can tell others without asking
+  // the database again (Phase 1 has no way to change it while connected).
+  readonly appearance: AvatarAppearance;
 };
 
 // What a feature sees of one connected client. Features never touch the `ws` socket
@@ -102,7 +105,15 @@ export function attachRealtime(app: FastifyInstance, ctx: FeatureContext, featur
     const userId = await ctx.sessions.verifySession(token);
     if (!userId) return null;
     // A valid token for a user that no longer exists counts as logged out.
-    return ctx.db.user.findUnique({ where: { id: userId }, select: { id: true, displayName: true } });
+    const row = await ctx.db.user.findUnique({
+      where: { id: userId },
+      select: { id: true, displayName: true, avatar: { select: { appearance: true } } },
+    });
+    if (!row) return null;
+    // The appearance is JSON in the database, so check its shape. A user without an avatar
+    // row gets a default one (the same rule GET /api/auth/me uses).
+    const appearance = row.avatar ? AvatarAppearance.parse(row.avatar.appearance) : defaultAppearance();
+    return { id: row.id, displayName: row.displayName, appearance };
   }
 
   function onConnection(ws: WebSocket, user: ConnectedUser) {

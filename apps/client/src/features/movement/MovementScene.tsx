@@ -1,13 +1,13 @@
 // Movement SceneLayer: your own avatar in the current Space, WASD + Shift to move, and a
 // third-person camera that follows it. About 15 times a second, if you moved, it sends your
 // pose to the server (movement:update); if the server refuses a move, it snaps you back.
-// Drawing the other people comes in Task 7.
+// The other people in the Space are drawn by RemotePlayers.
 //
 // Everything that changes every frame (position, facing, walk cycle, camera) lives in refs
 // and is changed inside useFrame. React renders this component once; after that, the loop
 // moves three.js objects directly. That's how R3F stays fast: 60 React re-renders per
 // second would be slow and pointless.
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Vector3, type Group } from "three";
 import {
@@ -25,48 +25,31 @@ import { useSpaceStore } from "../../core/space";
 import {
   CAMERA_FOLLOW_SHARPNESS,
   CAMERA_TARGET_HEIGHT,
-  LIMB_SWING_ANGLE,
-  LIMB_SWING_PER_METER,
   MAX_FRAME_DT,
   SEND_MIN_DISTANCE,
   SEND_MIN_TURN,
   TURN_SHARPNESS,
 } from "./config";
 import { takeCorrection } from "./corrections";
+import { clamp, damp, turnTowards, wrapAngle } from "./math";
+import { clearRemotes } from "./remotes";
+import { RemotePlayers } from "./RemotePlayers";
 import { useKeys } from "./useKeys";
 import { useOrbitDrag } from "./useOrbitDrag";
-import { VoxelAvatar } from "./VoxelAvatar";
+import { stepWalkCycle, VoxelAvatar, type WalkCycle } from "./VoxelAvatar";
 
 // Seconds between two movement:update messages (1/15 s ≈ 67 ms).
 const SEND_INTERVAL = 1 / MOVE_SEND_RATE_HZ;
 
-// ---------- small maths helpers ----------
-
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-
-// A "lerp factor" for smoothing that gives the same result at any frame rate.
-// Each frame we move a fraction t of the remaining gap: value += (target - value) * t.
-// A fixed t (say 0.1) would close the gap twice as fast at 120 fps as at 60 fps. With
-// t = 1 - e^(-sharpness·dt), the gap left after one second is always e^(-sharpness),
-// however many frames that second was cut into.
-const damp = (sharpness: number, dt: number) => 1 - Math.exp(-sharpness * dt);
-
-// Turns an angle into the same direction expressed between -π and π.
-// E.g. 3π/2 (270°) becomes -π/2 (-90°).
-const wrapAngle = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
-
-// Move `current` a fraction t towards `target`, the short way round the circle. Without
-// wrapping, turning from 170° to -170° would spin 340° the long way instead of 20°.
-// The result is wrapped too, so `facing` always stays between -π and π (the server only
-// accepts rotations in that range).
-const turnTowards = (current: number, target: number, t: number) =>
-  wrapAngle(current + wrapAngle(target - current) * t);
-
-// ---------- the component ----------
-
 export function MovementScene() {
   const space = useSpaceStore((s) => s.space);
   const appearance = useSessionStore((s) => s.me?.avatar.appearance);
+  const spaceId = space?.id;
+
+  // When we leave this Space (or the connection drops, which clears it), forget the other
+  // players: the server sends everyone again when we (re)join. The function returned from
+  // an effect runs when spaceId changes or the component goes away.
+  useEffect(() => () => clearRemotes(), [spaceId]);
 
   // Nothing to walk on until we have joined a Space.
   if (!space || !appearance) return null;
@@ -77,6 +60,7 @@ export function MovementScene() {
     <>
       <Floor space={space} />
       <LocalPlayer key={space.id} space={space} appearance={appearance} />
+      <RemotePlayers />
     </>
   );
 }
@@ -97,8 +81,8 @@ function LocalPlayer({ space, appearance }: { space: SpaceInfo; appearance: Avat
   const orbit = useOrbitDrag();
   // The three.js group holding the avatar; the loop moves and turns it.
   const avatar = useRef<Group>(null);
-  // Current limb swing angle, read by VoxelAvatar.
-  const swing = useRef(0);
+  // The limbs' walk cycle, read by VoxelAvatar.
+  const walk = useRef<WalkCycle>({ phase: 0, swing: 0 });
   // The walkable box (same helper the server checks with). Only changes with the Space.
   const bounds = walkableBounds(space);
 
@@ -109,8 +93,6 @@ function LocalPlayer({ space, appearance }: { space: SpaceInfo; appearance: Avat
     position: new Vector3(space.spawn.x, space.spawn.y, space.spawn.z),
     // Which way the avatar faces: angle around the y axis, 0 = facing +z.
     facing: 0,
-    // How far through the walk cycle the limbs are (radians, grows as we walk).
-    walkPhase: 0,
     // The point the camera looks at. It chases the avatar with a little lag.
     cameraTarget: new Vector3(space.spawn.x, space.spawn.y + CAMERA_TARGET_HEIGHT, space.spawn.z),
     // A scratch vector reused every frame, so we don't create garbage 60 times a second.
@@ -184,15 +166,8 @@ function LocalPlayer({ space, appearance }: { space: SpaceInfo; appearance: Avat
       s.facing = turnTowards(s.facing, Math.atan2(dx, dz), damp(TURN_SHARPNESS, dt));
     }
 
-    // 7. Limb swing: a sine wave driven by distance walked, not by time, so legs go faster
-    //    when running and stop when you stop (or walk into a wall).
-    if (movedMeters > 0) {
-      s.walkPhase += movedMeters * LIMB_SWING_PER_METER;
-      swing.current = Math.sin(s.walkPhase) * LIMB_SWING_ANGLE;
-    } else {
-      s.walkPhase = 0;
-      swing.current *= 1 - damp(TURN_SHARPNESS, dt); // ease limbs back to straight
-    }
+    // 7. Limb swing, driven by the distance walked this frame (see stepWalkCycle).
+    stepWalkCycle(walk.current, movedMeters, dt);
 
     // Put the avatar where the maths says.
     if (avatar.current) {
@@ -242,7 +217,7 @@ function LocalPlayer({ space, appearance }: { space: SpaceInfo; appearance: Avat
 
   return (
     <group ref={avatar} position={[space.spawn.x, space.spawn.y, space.spawn.z]}>
-      <VoxelAvatar appearance={appearance} swing={swing} />
+      <VoxelAvatar appearance={appearance} walk={walk} />
     </group>
   );
 }

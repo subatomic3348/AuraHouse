@@ -19,3 +19,8 @@ export const RtError = z.strictObject({
   message: z.string(),
 });
 export type RtError = z.infer<typeof RtError>;
+
+// How many times a second the server "ticks": each open Room sends out what changed since
+// the last tick (e.g. movement:snapshot). 20 Hz = every 50 ms. Shared, so the client knows
+// how far apart snapshots are meant to be.
+export const SERVER_TICK_RATE_HZ = 20;
