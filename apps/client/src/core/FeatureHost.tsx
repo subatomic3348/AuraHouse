@@ -17,6 +17,12 @@ export function FeatureHost({ features }: { features: ClientFeature[] }) {
         {/* Canvas creates the scene, a camera, the WebGL renderer and the render loop. */}
         <Canvas camera={{ position: [6, 5, 8], fov: 50 }}>
           <color attach="background" args={["#1e2230"]} />
+          {/* The "stage" every feature shares, so a feature can be removed without the
+              scene going dark. Ambient light: soft, from everywhere, so faces turned away
+              aren't pitch black. Directional light: parallel rays like the sun, so each
+              face of a box gets its own brightness (that's what makes voxels readable). */}
+          <ambientLight intensity={0.4} />
+          <directionalLight position={[5, 10, 4]} intensity={1.5} />
           {features.map(({ name, SceneLayer }) => SceneLayer && <SceneLayer key={name} />)}
         </Canvas>
       </div>

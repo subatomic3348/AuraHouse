@@ -16,7 +16,8 @@ Done when: two browsers, logged in as two users, see each other walk and chat.
   implementation for one hard-coded Space.
 - Do not build orgs, invites, roles, gated Spaces, portals (Phase 2), voice/video/Redis
   (Phase 3), voxel building (Phase 4) or anything from v2 (Colyseus, Rapier, Studio).
-- Art style: <!-- write your decision here: true voxels or low-poly -->
+- Art style: **true voxels**. Everything (avatars included) is built from axis-aligned
+  boxes with flat colours, Minecraft-like, on the 1 m voxel grid where it makes sense.
 - When a phase ends, update this section.
 
 Phase 0 (done): monorepo, Fastify + `/api/debug/health`, Vite + React client, Postgres + Prisma

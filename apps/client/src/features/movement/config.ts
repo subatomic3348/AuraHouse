@@ -1,0 +1,35 @@
+// Client-only tunables for movement: how the camera and the avatar *feel*. The numbers the
+// server must agree on (walk/run speed, avatar radius) live in @aurahouse/protocol instead.
+
+// --- Frame time ---
+// Longest frame step we simulate, in seconds. If the tab was in the background for 3 s,
+// the next frame's dt would be 3 s and you'd jump 12 m; capping it avoids that.
+export const MAX_FRAME_DT = 0.1;
+
+// --- Camera ---
+// The camera looks at a point this high above the avatar's feet (about its chest/head).
+export const CAMERA_TARGET_HEIGHT = 1.2;
+// Distance from that point to the camera, in meters: start value and scroll-zoom limits.
+export const CAMERA_DISTANCE = 7;
+export const CAMERA_DISTANCE_MIN = 3;
+export const CAMERA_DISTANCE_MAX = 15;
+// Pitch = how far above the avatar the camera sits, as an angle (radians) up from level.
+// 0 would be level with the target, π/2 straight down from above.
+export const CAMERA_PITCH = 0.45;
+export const CAMERA_PITCH_MIN = 0.1;
+export const CAMERA_PITCH_MAX = 1.3;
+// Radians the camera turns per pixel of mouse drag.
+export const DRAG_SENSITIVITY = 0.005;
+// Meters zoomed per unit of wheel scroll (one mouse-wheel notch is ~100 units).
+export const ZOOM_SENSITIVITY = 0.01;
+// How quickly the camera catches up with the avatar. Higher = snappier (see "damp" in
+// MovementScene). At 10, it covers ~63% of the gap in 0.1 s.
+export const CAMERA_FOLLOW_SHARPNESS = 10;
+
+// --- Avatar ---
+// How quickly the avatar turns to face the way it walks. Higher = snappier.
+export const TURN_SHARPNESS = 15;
+// Leg/arm swing while walking: largest angle (radians) and how many radians of the swing
+// cycle pass per meter walked. Tied to distance, so running swings faster for free.
+export const LIMB_SWING_ANGLE = 0.6;
+export const LIMB_SWING_PER_METER = 3.5;

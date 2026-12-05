@@ -2,6 +2,7 @@
 // realtime connection is open; onMessage keeps the member list up to date.
 import { PresenceServerMessage } from "@aurahouse/protocol";
 import type { ClientFeature } from "../../core/feature";
+import { useSpaceStore } from "../../core/space";
 import { PresenceHud } from "./PresenceHud";
 import { usePresenceStore } from "./store";
 
@@ -23,6 +24,8 @@ export const presence: ClientFeature = {
         // The full picture: replace whatever we had.
         const members = Object.fromEntries(msg.members.map((m) => [m.id, m]));
         usePresenceStore.setState({ space: msg.space, selfId: msg.selfId, members });
+        // Tell the rest of the app which Space we are in (movement needs its spawn and size).
+        useSpaceStore.setState({ space: msg.space });
         break;
       }
       case "presence:join":

@@ -4,6 +4,7 @@
 import { useEffect } from "react";
 import type { PresenceJoinRequest } from "@aurahouse/protocol";
 import { send } from "../../core/net";
+import { useSpaceStore } from "../../core/space";
 import { useNetStore } from "../../core/store";
 import { EMPTY_PRESENCE, usePresenceStore } from "./store";
 
@@ -19,6 +20,7 @@ export function PresenceHud() {
       send({ type: "presence:join" } satisfies PresenceJoinRequest);
     } else {
       usePresenceStore.setState(EMPTY_PRESENCE);
+      useSpaceStore.setState({ space: null });
     }
   }, [status]);
 

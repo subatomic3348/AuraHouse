@@ -2,6 +2,7 @@
 // the app must still run without it.
 import type { ClientFeature } from "../core/feature";
 import { debug } from "./debug";
+import { movement } from "./movement";
 import { presence } from "./presence";
 
-export const features: ClientFeature[] = [debug, presence];
+export const features: ClientFeature[] = [debug, presence, movement];

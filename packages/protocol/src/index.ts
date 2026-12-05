@@ -6,3 +6,4 @@ export * from "./debug";
 export * from "./avatar";
 export * from "./auth";
 export * from "./presence";
+export * from "./movement";

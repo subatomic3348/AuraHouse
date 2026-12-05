@@ -6,6 +6,9 @@ Who is in the Space with you.
   It also joins: every time core's `useNetStore` status becomes `"open"` (first connect or
   a reconnect) it sends `presence:join`; when the connection drops it clears the list.
 - `store.ts` (`usePresenceStore`): the Space, our own member id, and every member by id.
+- It also keeps core's `useSpaceStore` (`core/space.ts`) up to date: set on
+  `presence:state`, cleared when the connection drops. Other features (movement) read the
+  Space's spawn point and size from there.
 
 ## Realtime messages
 
