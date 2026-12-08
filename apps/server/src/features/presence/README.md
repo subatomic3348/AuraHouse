@@ -26,6 +26,17 @@ with several Spaces (Phase 2) the check must cover every Room.
 - `presence:join` (server → everyone else): `{ type, member }`. Someone came in.
 - `presence:leave` (server → everyone left): `{ type, memberId }`. Someone's socket closed.
 
+## Reconnects and ghosts
+
+- A client that loses its connection reconnects by itself and sends `presence:join` again.
+  It is a new connection, so it gets a new member id; movement puts it back where it stood.
+- If the old connection still looks alive (the server hasn't noticed it died), the
+  "newest tab wins" rule above removes it, so there is never a duplicate.
+- A connection that died silently (laptop asleep, Wi-Fi gone) is found by core's heartbeat
+  (`src/core/realtime.ts`, `RT_HEARTBEAT_SECONDS`): no pong → terminated → it leaves the
+  Room → `presence:leave` here, so its frozen "ghost" avatar disappears for everyone within
+  10–20 s. Nothing in this feature is involved beyond the usual `room:leave` hook.
+
 ## Hooks
 
 - `room:join`: sends `presence:state` to the newcomer and `presence:join` to the others.

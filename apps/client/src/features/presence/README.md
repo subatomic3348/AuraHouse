@@ -16,6 +16,15 @@ Who is in the Space with you.
   updates it when someone changes their look. The names list reads it too, so a rename
   shows up here at once.
 
+## Reconnects
+
+When the connection drops, core (`core/net.ts`) retries by itself (1 s, 2 s, 4 s, … up to
+10 s). Meanwhile the list, the Space and the looks are cleared, so the scene empties and no
+stale avatars stay on screen. Once it is open again, `PresenceHud` sends `presence:join`,
+the server answers with a fresh `presence:state`, and movement puts our avatar back where
+it stood. Others who vanish without saying goodbye are removed by the server's heartbeat
+(see the server README), which reaches us as a normal `presence:leave`.
+
 ## Realtime messages
 
 Schemas in `packages/protocol/src/presence.ts`.

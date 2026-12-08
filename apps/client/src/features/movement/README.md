@@ -32,8 +32,9 @@ the past, sliding smoothly between them (interpolation).
 - `math.ts`: `clamp`, `damp`, `wrapAngle`, `turnTowards`, `lerp`, shared by all of the above.
 - `useKeys`: held keys (`KeyboardEvent.code`) in a ref. Ignored while typing in a text field.
 - `useOrbitDrag`: left-drag on the canvas turns the camera, the wheel zooms; values in a ref.
-- `corrections.ts`: one-slot mailbox. `onMessage` puts a corrected pose in, the frame loop
-  takes it out.
+- `corrections.ts`: one-slot mailbox. `onMessage` puts a corrected pose in (from
+  `movement:correct`, or the `self` of the snapshot after joining), the frame loop takes it
+  out at the start of the next frame, jumps the avatar and the camera there.
 - `config.ts`: client-only feel (camera, smoothing, limb swing, clock smoothing). Walk/run
   speed, avatar radius, send rate, interpolation delay and the `walkableBounds` helper are
   shared with the server in `packages/protocol/src/movement.ts`; the tick rate is in
@@ -52,5 +53,7 @@ Schemas in `packages/protocol/src/movement.ts` (details in the server README).
 - `movement:update` (sent): `{ type, position, rotation }`, about 15/s, only when moved or turned.
 - `movement:correct` (received): `{ type, position, rotation, reason }`. Snap to it; logged
   in the console as `[movement] server corrected you (<reason>)`.
-- `movement:snapshot` (received): `{ type, time, players, left }`, up to 20/s: the others who
-  moved and who left. Fed to `applySnapshot`.
+- `movement:snapshot` (received): `{ type, time, players, left, self? }`, up to 20/s: the
+  others who moved and who left. Fed to `applySnapshot`. The first one after joining also
+  has `self`, where the server put us: the spawn point, or where we stood before a
+  reconnect/reload. It goes into the corrections mailbox, so we start there.
