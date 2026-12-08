@@ -5,7 +5,6 @@
 //   movement:correct  server -> client  "no, you are here" (the move was impossible)
 //   movement:snapshot server -> client  "here is where the others are now" (every tick)
 import { z } from "zod";
-import { AvatarAppearance } from "./avatar";
 import { Pose, Vec3, type SpaceInfo } from "./space";
 
 // How fast an avatar walks, and runs while Shift is held, in meters (= voxels) per second.
@@ -58,11 +57,9 @@ export const MovementCorrect = Pose.extend({
 export type MovementCorrect = z.infer<typeof MovementCorrect>;
 
 // One other player inside a snapshot. `id` is their member (connection) id, the same one
-// presence uses. `appearance` is only there the first time you hear about this player
-// (it never changes while they are connected), so snapshots stay small.
+// presence uses. Only where they are: how they look comes from presence (and avatar:update).
 export const SnapshotPlayer = Pose.extend({
   id: z.string(),
-  appearance: AvatarAppearance.optional(),
 });
 export type SnapshotPlayer = z.infer<typeof SnapshotPlayer>;
 

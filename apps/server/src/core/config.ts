@@ -39,6 +39,11 @@ const configSchema = z.object({
   // (z.stringbool turns "true"/"false" strings into booleans; z.coerce.boolean would
   // turn "false" into true.)
   COOKIE_SECURE: z.stringbool().default(false),
+
+  // --- Chat ---
+  // Rate limit per user: at most CHAT_RATE_MAX_MESSAGES lines in any CHAT_RATE_WINDOW_SECONDS.
+  CHAT_RATE_MAX_MESSAGES: z.coerce.number().int().min(1).default(5),
+  CHAT_RATE_WINDOW_SECONDS: z.coerce.number().int().min(1).default(10),
 });
 
 export type Config = z.infer<typeof configSchema>;

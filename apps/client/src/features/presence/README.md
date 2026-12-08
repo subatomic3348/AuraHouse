@@ -6,9 +6,15 @@ Who is in the Space with you.
   It also joins: every time core's `useNetStore` status becomes `"open"` (first connect or
   a reconnect) it sends `presence:join`; when the connection drops it clears the list.
 - `store.ts` (`usePresenceStore`): the Space, our own member id, and every member by id.
-- It also keeps core's `useSpaceStore` (`core/space.ts`) up to date: set on
-  `presence:state`, cleared when the connection drops. Other features (movement) read the
-  Space's spawn point and size from there.
+- It also keeps core's `useSpaceStore` (`core/space.ts`) up to date: the Space and our own
+  member id (`selfId`), set on `presence:state`, cleared when the connection drops. Other
+  features read them there: movement the Space's spawn point and size, movement and chat
+  our member id (to register our avatar's anchor and find it again).
+- Same for core's `useLooksStore` (`core/looks.ts`): every member's display name and
+  appearance, filled on `presence:state` / `presence:join`, removed on `presence:leave`,
+  emptied when the connection drops. Movement draws avatars from it; the avatar feature
+  updates it when someone changes their look. The names list reads it too, so a rename
+  shows up here at once.
 
 ## Realtime messages
 

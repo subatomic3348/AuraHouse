@@ -39,19 +39,18 @@ type Budget = { meters: number; refilledAt: number };
 // Room. Reset when a connection joins a Room, deleted when it leaves.
 const budgets = new Map<string, Budget>();
 
-// What the next tick must send. All three are emptied by the tick of their Room.
+// What the next tick must send. Both are emptied by the tick of their Room.
 //   changed  connection ids whose pose changed (or who just joined, at the spawn point)
-//   fresh    connection ids that just joined: others haven't seen their appearance yet
 //   left     Room id -> member ids that left, so clients remove their avatars
 const changed = new Set<string>();
-const fresh = new Set<string>();
 const left = new Map<string, string[]>();
 
-// One member as others see them in a snapshot. Never put the whole Connection in a message.
-function toPlayer(room: Room, conn: Connection, withAppearance: boolean): SnapshotPlayer | null {
+// One member as others see them in a snapshot: only where they are. How they look is sent
+// by presence (and avatar:update). Never put the whole Connection in a message.
+function toPlayer(room: Room, conn: Connection): SnapshotPlayer | null {
   const pose = room.poseOf(conn);
   if (!pose) return null;
-  return withAppearance ? { id: conn.id, ...pose, appearance: conn.user.appearance } : { id: conn.id, ...pose };
+  return { id: conn.id, ...pose };
 }
 
 function fullBudget(): Budget {
@@ -124,23 +123,21 @@ export const movement: ServerFeature = {
     "room:join"(room, conn) {
       // A fresh start at the spawn point gets a fresh budget.
       budgets.set(conn.id, fullBudget());
-      // The newcomer gets everyone else right away, standing or not, with their looks.
+      // The newcomer gets everyone else right away, standing or not.
       const players: SnapshotPlayer[] = [];
       for (const member of room.members()) {
         if (member.id === conn.id) continue;
-        const player = toPlayer(room, member, true);
+        const player = toPlayer(room, member);
         if (player) players.push(player);
       }
       conn.send({ type: "movement:snapshot", time: Date.now(), players, left: [] } satisfies MovementSnapshot);
-      // Everyone else hears about the newcomer (and how it looks) on the next tick.
+      // Everyone else hears about the newcomer on the next tick.
       changed.add(conn.id);
-      fresh.add(conn.id);
     },
 
     "room:leave"(room, conn) {
       budgets.delete(conn.id);
       changed.delete(conn.id);
-      fresh.delete(conn.id);
       const ids = left.get(room.id) ?? [];
       ids.push(conn.id);
       left.set(room.id, ids);
@@ -151,7 +148,7 @@ export const movement: ServerFeature = {
       const players: SnapshotPlayer[] = [];
       for (const member of room.members()) {
         if (!changed.delete(member.id)) continue;
-        const player = toPlayer(room, member, fresh.delete(member.id));
+        const player = toPlayer(room, member);
         if (player) players.push(player);
       }
       const gone = left.get(room.id) ?? [];

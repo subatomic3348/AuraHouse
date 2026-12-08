@@ -1,10 +1,16 @@
 // Presence feature: who is in the Space with you. The HUD asks to join the Lobby once the
 // realtime connection is open; onMessage keeps the member list up to date.
-import { PresenceServerMessage } from "@aurahouse/protocol";
+import { PresenceServerMessage, type AvatarLooks, type PresenceMember } from "@aurahouse/protocol";
 import type { ClientFeature } from "../../core/feature";
+import { removeLooks, resetLooks, setLooks } from "../../core/looks";
 import { useSpaceStore } from "../../core/space";
 import { PresenceHud } from "./PresenceHud";
 import { usePresenceStore } from "./store";
+
+// The part of a member that goes into core's looks store.
+function looksOf(m: PresenceMember): AvatarLooks {
+  return { displayName: m.displayName, appearance: m.appearance };
+}
 
 export const presence: ClientFeature = {
   name: "presence",
@@ -24,14 +30,17 @@ export const presence: ClientFeature = {
         // The full picture: replace whatever we had.
         const members = Object.fromEntries(msg.members.map((m) => [m.id, m]));
         usePresenceStore.setState({ space: msg.space, selfId: msg.selfId, members });
-        // Tell the rest of the app which Space we are in (movement needs its spawn and size).
-        useSpaceStore.setState({ space: msg.space });
+        // Tell the rest of the app which Space we are in (movement needs its spawn and size)
+        // and how everyone looks (movement draws them, with name tags).
+        useSpaceStore.setState({ space: msg.space, selfId: msg.selfId });
+        resetLooks(Object.fromEntries(msg.members.map((m) => [m.id, looksOf(m)])));
         break;
       }
       case "presence:join":
         // setState with a function: build the new state from the current one. We copy the
         // object instead of changing it, so Zustand sees a new value and re-renders.
         usePresenceStore.setState((s) => ({ members: { ...s.members, [msg.member.id]: msg.member } }));
+        setLooks({ [msg.member.id]: looksOf(msg.member) });
         break;
       case "presence:leave":
         usePresenceStore.setState((s) => {
@@ -39,6 +48,7 @@ export const presence: ClientFeature = {
           delete members[msg.memberId];
           return { members };
         });
+        removeLooks(msg.memberId);
         break;
     }
   },

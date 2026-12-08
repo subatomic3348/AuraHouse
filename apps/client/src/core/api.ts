@@ -51,8 +51,19 @@ export async function apiGet<T>(path: string, alsoAccept: number[] = []): Promis
 // POST a JSON body (or nothing) to a route. Returns the parsed JSON answer, or undefined
 // for "204 No Content". Throws ApiError for error statuses.
 export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
+  return sendJson<T>("POST", path, body);
+}
+
+// PUT = "replace this thing with what I send", e.g. PUT /api/avatar with the complete new
+// look. Same answers and errors as apiPost.
+export async function apiPut<T>(path: string, body: unknown): Promise<T> {
+  return sendJson<T>("PUT", path, body);
+}
+
+// Shared by apiPost and apiPut: send a JSON body (or nothing) with this method.
+async function sendJson<T>(method: "POST" | "PUT", path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
-    method: "POST",
+    method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

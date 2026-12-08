@@ -7,3 +7,4 @@ export * from "./avatar";
 export * from "./auth";
 export * from "./presence";
 export * from "./movement";
+export * from "./chat";

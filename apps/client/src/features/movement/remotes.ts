@@ -16,15 +16,10 @@
 //
 // Like corrections.ts, the poses live in plain module variables: the frame loop reads them
 // 60 times a second and nothing needs to re-render. Only the *list* of players (who is
-// here, and their colours) is in a Zustand store, so React adds and removes avatars.
+// here) is in a Zustand store, so React adds and removes avatars. How they look is not
+// movement's business: it comes from core's looks store (core/looks.ts).
 import { create } from "zustand";
-import {
-  INTERPOLATION_DELAY_MS,
-  SERVER_TICK_RATE_HZ,
-  type AvatarAppearance,
-  type MovementSnapshot,
-  type Pose,
-} from "@aurahouse/protocol";
+import { INTERPOLATION_DELAY_MS, SERVER_TICK_RATE_HZ, type MovementSnapshot, type Pose } from "@aurahouse/protocol";
 import { CLOCK_OFFSET_SMOOTHING, IDLE_GAP_TICKS } from "./config";
 import { lerp, turnTowards } from "./math";
 
@@ -41,8 +36,8 @@ const buffers = new Map<string, Sample[]>();
 // first snapshot.
 let clockOffset: number | null = null;
 
-// Who is here and how they look. React renders one avatar per entry.
-type RemoteState = { players: Record<string, AvatarAppearance> };
+// Who is here: member id -> true. React renders one avatar per entry.
+type RemoteState = { players: Record<string, true> };
 export const useRemoteStore = create<RemoteState>()(() => ({ players: {} }));
 
 // Called by onMessage (index.ts) for every movement:snapshot.
@@ -52,15 +47,14 @@ export function applySnapshot(msg: MovementSnapshot) {
   clockOffset = clockOffset === null ? offset : lerp(clockOffset, offset, CLOCK_OFFSET_SMOOTHING);
 
   // 2. Add each player's new pose to their buffer.
-  const added: Record<string, AvatarAppearance> = {};
+  const added: Record<string, true> = {};
   for (const p of msg.players) {
     let buffer = buffers.get(p.id);
     if (!buffer) {
-      // First time we hear of them: the server includes their appearance then.
-      if (!p.appearance) continue;
+      // First time we hear of them.
       buffer = [];
       buffers.set(p.id, buffer);
-      added[p.id] = p.appearance;
+      added[p.id] = true;
     }
     const pose: Pose = { position: p.position, rotation: p.rotation };
     // The server only sends changes. A long silence means they stood still at their last

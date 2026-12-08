@@ -58,6 +58,8 @@ export interface Rooms {
   roomOf(conn: Connection): Room | undefined;
   // Take a connection out of whatever Room it is in. Called when its socket closes.
   leaveAll(conn: Connection): void;
+  // Every connection of this user that is inside some Room (usually one: one tab per user).
+  membersOfUser(userId: string): Connection[];
   // Start the tick (src/index.ts, once the logger exists) and stop it (on shutdown).
   startTicking(log: FastifyBaseLogger): void;
   stopTicking(): void;
@@ -172,6 +174,15 @@ export function createRooms(features: ServerFeature[]): Rooms {
     roomOf: (conn) => roomByConn.get(conn.id),
     leaveAll(conn) {
       roomByConn.get(conn.id)?.leave(conn);
+    },
+    membersOfUser(userId) {
+      const found: Connection[] = [];
+      for (const room of rooms.values()) {
+        for (const member of room.members()) {
+          if (member.user.id === userId) found.push(member);
+        }
+      }
+      return found;
     },
     startTicking(log) {
       if (ticker) return;

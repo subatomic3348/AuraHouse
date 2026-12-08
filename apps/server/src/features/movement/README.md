@@ -16,20 +16,19 @@ Schemas and shared numbers in `packages/protocol/src/movement.ts`. A pose is
   was refused; snap back to this pose (the last accepted one). `reason` is `out_of_bounds`
   or `too_fast`.
 - `movement:snapshot` (server → client): `{ type, time, players, left }`. `players` are the
-  _other_ members whose pose changed since the last tick, each `{ id, position, rotation,
-appearance? }`; `left` are member ids that left. `time` is the server's `Date.now()`.
-  `appearance` is only included the first time a client hears about that player.
+  _other_ members whose pose changed since the last tick, each `{ id, position, rotation }`;
+  `left` are member ids that left. `time` is the server's `Date.now()`. How a player looks
+  is not in here: presence sends it on join, the avatar feature when it changes.
 
 ## Snapshots
 
-- On `room:join`, the newcomer immediately gets one snapshot with **everyone** else (pose and
-  appearance), so people standing still show up too. The newcomer is marked _changed_ and
-  _fresh_, so the next tick tells the others about it, appearance included.
+- On `room:join`, the newcomer immediately gets one snapshot with **everyone** else, so
+  people standing still show up too. The newcomer is marked _changed_, so the next tick
+  tells the others about it.
 - An accepted `movement:update` marks the sender _changed_.
 - On `room:tick`, the changed members of that Room are collected (and unmarked). Each member
   gets one snapshot of those minus itself, plus who left. A member with nothing to hear about
   gets nothing, so a quiet Room sends no traffic.
-- The appearance comes from `conn.user.appearance`, loaded once at the `/rt` handshake.
 
 ## Checks, in order
 

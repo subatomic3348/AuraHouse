@@ -19,6 +19,7 @@ import {
   type MovementUpdate,
   type SpaceInfo,
 } from "@aurahouse/protocol";
+import { registerAvatarAnchor } from "../../core/avatars";
 import { send } from "../../core/net";
 import { useSessionStore } from "../../core/session";
 import { useSpaceStore } from "../../core/space";
@@ -31,6 +32,7 @@ import {
   TURN_SHARPNESS,
 } from "./config";
 import { takeCorrection } from "./corrections";
+import { NameTag } from "./NameTag";
 import { clamp, damp, turnTowards, wrapAngle } from "./math";
 import { clearRemotes } from "./remotes";
 import { RemotePlayers } from "./RemotePlayers";
@@ -44,6 +46,7 @@ const SEND_INTERVAL = 1 / MOVE_SEND_RATE_HZ;
 export function MovementScene() {
   const space = useSpaceStore((s) => s.space);
   const appearance = useSessionStore((s) => s.me?.avatar.appearance);
+  const displayName = useSessionStore((s) => s.me?.user.displayName);
   const spaceId = space?.id;
 
   // When we leave this Space (or the connection drops, which clears it), forget the other
@@ -52,14 +55,14 @@ export function MovementScene() {
   useEffect(() => () => clearRemotes(), [spaceId]);
 
   // Nothing to walk on until we have joined a Space.
-  if (!space || !appearance) return null;
+  if (!space || !appearance || displayName === undefined) return null;
 
   // key={space.id}: if we ever end up in another Space, React throws the old LocalPlayer
   // away and makes a fresh one, so all its refs start again at the new spawn point.
   return (
     <>
       <Floor space={space} />
-      <LocalPlayer key={space.id} space={space} appearance={appearance} />
+      <LocalPlayer key={space.id} space={space} appearance={appearance} displayName={displayName} />
       <RemotePlayers />
     </>
   );
@@ -76,7 +79,9 @@ function Floor({ space }: { space: SpaceInfo }) {
   );
 }
 
-function LocalPlayer({ space, appearance }: { space: SpaceInfo; appearance: AvatarAppearance }) {
+type LocalPlayerProps = { space: SpaceInfo; appearance: AvatarAppearance; displayName: string };
+
+function LocalPlayer({ space, appearance, displayName }: LocalPlayerProps) {
   const keys = useKeys();
   const orbit = useOrbitDrag();
   // The three.js group holding the avatar; the loop moves and turns it.
@@ -85,6 +90,13 @@ function LocalPlayer({ space, appearance }: { space: SpaceInfo; appearance: Avat
   const walk = useRef<WalkCycle>({ phase: 0, swing: 0 });
   // The walkable box (same helper the server checks with). Only changes with the Space.
   const bounds = walkableBounds(space);
+  // Our own member id, so our avatar is registered under the same id others' messages use.
+  const selfId = useSpaceStore((s) => s.selfId);
+
+  // Tell core where our avatar is (see core/avatars.ts), like RemotePlayer does for others.
+  useEffect(() => {
+    if (selfId && avatar.current) return registerAvatarAnchor(selfId, avatar.current);
+  }, [selfId]);
 
   // All per-frame state in one ref. useRef's initial value is only used on the first
   // render, so this is created once.
@@ -218,6 +230,7 @@ function LocalPlayer({ space, appearance }: { space: SpaceInfo; appearance: Avat
   return (
     <group ref={avatar} position={[space.spawn.x, space.spawn.y, space.spawn.z]}>
       <VoxelAvatar appearance={appearance} walk={walk} />
+      <NameTag name={displayName} />
     </group>
   );
 }

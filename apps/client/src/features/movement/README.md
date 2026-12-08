@@ -11,17 +11,24 @@ the past, sliding smoothly between them (interpolation).
   dt → clamp to the floor bounds → facing, limb swing, follow camera → every 1/15 s, send
   the pose if it changed. A pending server correction is applied at the start of a frame.
 - `VoxelAvatar`: the avatar in our art style (true voxels: boxes only). Yours is coloured from
-  `me.avatar.appearance` in core's session store, the others from their snapshot.
+  `me.avatar.appearance` in core's session store, the others from core's looks store
+  (`core/looks.ts`, filled by presence, updated by the avatar feature; grey until known).
   `stepWalkCycle` swings the limbs by distance walked; used for every avatar.
 - `remotes.ts`: the other players. `applySnapshot` adds each pose to a per-player buffer
   stamped with the server's `time`; `sampleRemote` gives the pose at any moment by
   interpolating between the two samples around it. Render time = now (in server time, via
   a smoothed clock offset) − `INTERPOLATION_DELAY_MS`. After a silence (the player stood
   still) a copy of the last pose is inserted one tick before the new one, so a walk starts
-  smoothly instead of jumping. Only the list of players (id → appearance) is in a Zustand
-  store (`useRemoteStore`); poses are plain module data.
-- `RemotePlayers`: one `VoxelAvatar` per remote player, placed every frame from
+  smoothly instead of jumping. Only the list of players (which ids exist) is in a
+  Zustand store (`useRemoteStore`); poses are plain module data.
+- `NameTag`: the name above an avatar (yours from the session store, the others from the
+  looks store). A drei `<Html>` label: a DOM `<div>` that follows a 3D point, so it is
+  crisp, faces the camera and needs no font file. Height in `config.ts` (`NAME_TAG_HEIGHT`).
+- `RemotePlayers`: one `VoxelAvatar` + `NameTag` per remote player, placed every frame from
   `sampleRemote`. Remotes are cleared when the Space changes or the connection drops.
+- **Anchors**: every avatar's `<group>` (yours under `selfId` from core's `useSpaceStore`,
+  the others under their member id) is registered in core's `core/avatars.ts`, so other
+  features can attach things to it (chat's speech bubbles) without importing movement.
 - `math.ts`: `clamp`, `damp`, `wrapAngle`, `turnTowards`, `lerp`, shared by all of the above.
 - `useKeys`: held keys (`KeyboardEvent.code`) in a ref. Ignored while typing in a text field.
 - `useOrbitDrag`: left-drag on the canvas turns the camera, the wheel zooms; values in a ref.
@@ -46,4 +53,4 @@ Schemas in `packages/protocol/src/movement.ts` (details in the server README).
 - `movement:correct` (received): `{ type, position, rotation, reason }`. Snap to it; logged
   in the console as `[movement] server corrected you (<reason>)`.
 - `movement:snapshot` (received): `{ type, time, players, left }`, up to 20/s: the others who
-  moved (with `appearance` the first time) and who left. Fed to `applySnapshot`.
+  moved and who left. Fed to `applySnapshot`.

@@ -5,7 +5,7 @@
 // what to show: the login screen or the 3D app. Like net.ts, the actions are plain
 // functions that write the store with setState; components only read it.
 import { create } from "zustand";
-import { MeResponse, type LoginBody, type RegisterBody } from "@aurahouse/protocol";
+import { MeResponse, type AvatarLooks, type LoginBody, type RegisterBody } from "@aurahouse/protocol";
 import { ApiError, apiGet, apiPost } from "./api";
 
 export type SessionStatus =
@@ -76,6 +76,21 @@ export async function login(body: LoginBody): Promise<void> {
 // Create an account; the server logs us in right away (sets the cookie).
 export async function register(body: RegisterBody): Promise<void> {
   setLoggedIn(await apiPost<unknown>("/api/auth/register", body));
+}
+
+// Our own look changed (the avatar feature saved it with PUT /api/avatar). Update our copy
+// so our own avatar, its name tag and the "Signed in as" bar change at once.
+export function setMyLooks(looks: AvatarLooks): void {
+  useSessionStore.setState((s) =>
+    s.me
+      ? {
+          me: {
+            user: { ...s.me.user, displayName: looks.displayName },
+            avatar: { ...s.me.avatar, appearance: looks.appearance },
+          },
+        }
+      : {},
+  );
 }
 
 // Log out: the server deletes the cookie, then we go back to the login screen. If the

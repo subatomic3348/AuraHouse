@@ -9,7 +9,9 @@ connection in the Lobby, and uses the `room:join` / `room:leave` hooks to tell e
 ## Realtime messages
 
 Schemas in `packages/protocol/src/presence.ts`. A member is
-`{ id, userId, displayName }`, where `id` is the connection id.
+`{ id, userId, displayName, appearance }`, where `id` is the connection id. The look comes
+from `conn.user`, which the avatar feature keeps current, so a newcomer always gets
+everyone's latest look.
 
 **One avatar per user, newest tab wins.** On `presence:join`, any other connection of the
 same user in the Room is taken out of it (others get `presence:leave` as usual) and closed

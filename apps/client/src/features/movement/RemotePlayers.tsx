@@ -3,11 +3,16 @@
 // React only decides *which* avatars exist (one per entry in useRemoteStore). Where each one
 // stands is set every frame inside useFrame, straight on the three.js group, like your own
 // avatar in MovementScene: no React re-render per movement.
-import { useRef } from "react";
+//
+// How each one looks comes from core's looks store (filled by presence, updated by the avatar
+// feature). When a look changes, only that one RemotePlayer re-renders with the new colours.
+import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
-import type { AvatarAppearance } from "@aurahouse/protocol";
+import { registerAvatarAnchor } from "../../core/avatars";
+import { UNKNOWN_LOOKS, useLooksStore } from "../../core/looks";
 import { MAX_FRAME_DT } from "./config";
+import { NameTag } from "./NameTag";
 import { remoteRenderTime, sampleRemote, useRemoteStore, type MutablePose } from "./remotes";
 import { stepWalkCycle, VoxelAvatar, type WalkCycle } from "./VoxelAvatar";
 
@@ -15,20 +20,28 @@ export function RemotePlayers() {
   const players = useRemoteStore((s) => s.players);
   return (
     <>
-      {Object.entries(players).map(([id, appearance]) => (
-        <RemotePlayer key={id} id={id} appearance={appearance} />
+      {Object.keys(players).map((id) => (
+        <RemotePlayer key={id} id={id} />
       ))}
     </>
   );
 }
 
-function RemotePlayer({ id, appearance }: { id: string; appearance: AvatarAppearance }) {
+function RemotePlayer({ id }: { id: string }) {
+  // Only this member's entry: other members changing their look don't re-render this one.
+  const looks = useLooksStore((s) => s.byMember[id]) ?? UNKNOWN_LOOKS;
   const group = useRef<Group>(null);
   const walk = useRef<WalkCycle>({ phase: 0, swing: 0 });
   // A reusable pose that sampleRemote writes into, and where we drew them last frame
   // (`drawn` is false before the first frame). Reused objects: no garbage 60 times a second.
   const pose = useRef<MutablePose>({ x: 0, y: 0, z: 0, rotation: 0 });
   const previous = useRef({ drawn: false, x: 0, z: 0 });
+
+  // Tell core where this avatar is, so other features (chat bubbles) can attach to it.
+  // The returned function unregisters it when this avatar goes away.
+  useEffect(() => {
+    if (group.current) return registerAvatarAnchor(id, group.current);
+  }, [id]);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, MAX_FRAME_DT);
@@ -50,7 +63,8 @@ function RemotePlayer({ id, appearance }: { id: string; appearance: AvatarAppear
 
   return (
     <group ref={group}>
-      <VoxelAvatar appearance={appearance} walk={walk} />
+      <VoxelAvatar appearance={looks.appearance} walk={walk} />
+      <NameTag name={looks.displayName} />
     </group>
   );
 }

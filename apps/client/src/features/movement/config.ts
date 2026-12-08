@@ -33,6 +33,9 @@ export const TURN_SHARPNESS = 15;
 // cycle pass per meter walked. Tied to distance, so running swings faster for free.
 export const LIMB_SWING_ANGLE = 0.6;
 export const LIMB_SWING_PER_METER = 3.5;
+// Height of the name tag's centre above the avatar's feet, in meters. The avatar is 1.8 m
+// tall, so this leaves a small gap above its head.
+export const NAME_TAG_HEIGHT = 2.15;
 
 // --- Sending to the server ---
 // Smallest change worth a movement:update. Below these, the pose counts as "not moved",

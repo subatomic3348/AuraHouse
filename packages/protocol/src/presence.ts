@@ -4,14 +4,17 @@
 //   client -> server  PresenceJoinRequest  "put me in the Lobby"
 //   server -> client  PresenceJoined      "someone else came in"
 import { z } from "zod";
+import { AvatarAppearance } from "./avatar";
 import { SpaceInfo } from "./space";
 
-// One person in a Space. `id` is their connection id, not their user id. A user is in a Space
-// at most once: joining from a new tab replaces the old one (see the server presence README).
+// One person in a Space and how they look. `id` is their connection id, not their user id. A
+// user is in a Space at most once: joining from a new tab replaces the old one (see the server
+// presence README). If they change their look later, the avatar feature sends avatar:update.
 export const PresenceMember = z.strictObject({
   id: z.string(),
   userId: z.string(),
   displayName: z.string(),
+  appearance: AvatarAppearance,
 });
 export type PresenceMember = z.infer<typeof PresenceMember>;
 

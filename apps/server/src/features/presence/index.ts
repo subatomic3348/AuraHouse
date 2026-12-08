@@ -38,8 +38,14 @@ async function findLobby(db: Db): Promise<SpaceInfo> {
 }
 
 // What others may see of a connection. Never put the whole Connection in a message.
+// conn.user holds the current look (the avatar feature updates it when it changes).
 function toMember(conn: Connection): PresenceMember {
-  return { id: conn.id, userId: conn.user.id, displayName: conn.user.displayName };
+  return {
+    id: conn.id,
+    userId: conn.user.id,
+    displayName: conn.user.displayName,
+    appearance: conn.user.appearance,
+  };
 }
 
 // One avatar per user: the newest tab wins. Every other connection of the same user in this

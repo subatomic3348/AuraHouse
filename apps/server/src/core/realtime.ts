@@ -32,12 +32,14 @@ import { SESSION_COOKIE } from "./auth";
 import type { FeatureContext, RealtimeHandler, ServerFeature } from "./feature";
 
 // The logged-in user behind a connection, checked once at the handshake.
+// `displayName` and `appearance` are loaded once here, so features can tell others how this
+// user looks without asking the database again. They are the only fields that may change
+// while connected: the avatar feature updates them right after saving a new look in
+// Postgres (PUT /api/avatar), so whoever joins later sees the new look too.
 export type ConnectedUser = {
   readonly id: string;
-  readonly displayName: string;
-  // How their avatar looks. Loaded once here, so the Room can tell others without asking
-  // the database again (Phase 1 has no way to change it while connected).
-  readonly appearance: AvatarAppearance;
+  displayName: string;
+  appearance: AvatarAppearance;
 };
 
 // What a feature sees of one connected client. Features never touch the `ws` socket
