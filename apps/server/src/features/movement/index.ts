@@ -138,6 +138,11 @@ export const movement: ServerFeature = {
     "room:leave"(room, conn) {
       budgets.delete(conn.id);
       changed.delete(conn.id);
+      // Nobody left to tell? The tick skips empty Rooms, so nothing would ever empty the list.
+      if (room.size === 0) {
+        left.delete(room.id);
+        return;
+      }
       const ids = left.get(room.id) ?? [];
       ids.push(conn.id);
       left.set(room.id, ids);

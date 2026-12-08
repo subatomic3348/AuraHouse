@@ -22,6 +22,13 @@
 // stays open.
 //
 // When the socket closes, the connection is taken out of its Room (core/room.ts).
+//
+// Heartbeat: a closed tab tells us it is leaving (TCP close), but a laptop that goes to sleep
+// or loses Wi-Fi tells us nothing: the socket just goes quiet, and without a check it would
+// stay in its Room for minutes, a frozen "ghost" avatar for everyone else. So every
+// RT_HEARTBEAT_SECONDS we send each socket a WebSocket "ping" frame. Browsers answer it with
+// a "pong" by themselves (page code never sees either). A socket that hasn't answered the
+// previous ping by the next round is terminated, which runs the normal close cleanup.
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
@@ -68,6 +75,22 @@ export function attachRealtime(app: FastifyInstance, ctx: FeatureContext, featur
   // noServer: ws does not open its own port; we pass it sockets from Fastify's server.
   // maxPayload: bigger messages are refused and that socket is closed (code 1009).
   const wss = new WebSocketServer({ noServer: true, maxPayload: ctx.config.RT_MAX_MESSAGE_BYTES });
+
+  // Heartbeat bookkeeping: every open socket -> did it answer our last ping? (+ its logger)
+  const heartbeats = new Map<WebSocket, { answered: boolean; log: FastifyBaseLogger }>();
+  const heartbeatTimer = setInterval(() => {
+    for (const [ws, beat] of heartbeats) {
+      if (!beat.answered) {
+        // terminate() cuts the connection at once (close() would wait for a goodbye that a
+        // dead link never sends). The "close" handler below then leaves the Room as usual.
+        beat.log.info("realtime: no pong, terminating");
+        ws.terminate();
+        continue;
+      }
+      beat.answered = false;
+      if (ws.readyState === ws.OPEN) ws.ping();
+    }
+  }, ctx.config.RT_HEARTBEAT_SECONDS * 1000);
 
   app.server.on("upgrade", async (req, socket, head) => {
     // req.url may carry a query string ("/rt?x=1"); compare only the path.
@@ -140,6 +163,13 @@ export function attachRealtime(app: FastifyInstance, ctx: FeatureContext, featur
     };
     log.info("realtime: connected");
 
+    // Join the heartbeat. A new socket counts as answered, so the first round only pings it.
+    const beat = { answered: true, log };
+    heartbeats.set(ws, beat);
+    ws.on("pong", () => {
+      beat.answered = true;
+    });
+
     const reject = (code: RtError["code"], message: string) => {
       log.warn({ code }, `realtime: rejected message: ${message}`);
       conn.send({ type: "rt:error", code, message } satisfies RtError);
@@ -191,6 +221,7 @@ export function attachRealtime(app: FastifyInstance, ctx: FeatureContext, featur
     ws.on("error", (err) => log.warn({ err }, "realtime: socket error"));
     ws.on("close", (code) => {
       log.info({ code }, "realtime: disconnected");
+      heartbeats.delete(ws);
       // A closed connection is gone from its Room too, so the others hear that it left.
       // This runs outside any message handler, so a failing room:leave hook is caught here.
       try {
@@ -204,6 +235,7 @@ export function attachRealtime(app: FastifyInstance, ctx: FeatureContext, featur
   // On shutdown (app.close() in index.ts), close every open socket too. Upgraded sockets
   // no longer belong to the HTTP server, so it would not close them by itself.
   app.addHook("onClose", async () => {
+    clearInterval(heartbeatTimer);
     for (const client of wss.clients) client.terminate();
     wss.close();
   });

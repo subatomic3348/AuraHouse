@@ -26,6 +26,10 @@ const configSchema = z.object({
   // Largest WebSocket message the server accepts, in bytes. A bigger one closes that
   // socket, so one client can't make the server buffer huge messages.
   RT_MAX_MESSAGE_BYTES: z.coerce.number().int().min(1024).default(65536),
+  // Heartbeat: every this many seconds the server pings each WebSocket. One that has not
+  // answered the previous ping by then is dropped (its avatar disappears for everyone).
+  // A dead link (laptop asleep, Wi-Fi gone) is noticed within 1-2 times this.
+  RT_HEARTBEAT_SECONDS: z.coerce.number().int().min(2).default(10),
 
   // --- Auth (see docs/decisions/0009-auth-sessions.md) ---
   // Secret that signs session tokens. No default: anyone who knows it can forge a login.
