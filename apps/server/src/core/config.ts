@@ -44,6 +44,11 @@ const configSchema = z.object({
   // turn "false" into true.)
   COOKIE_SECURE: z.stringbool().default(false),
 
+  // --- Movement ---
+  // How long the server remembers where a user stood after they left a Space. Rejoin within
+  // this time (reconnect, reload, new tab) and you are put back there instead of at spawn.
+  MOVE_RESTORE_SECONDS: z.coerce.number().int().min(0).default(300),
+
   // --- Chat ---
   // Rate limit per user: at most CHAT_RATE_MAX_MESSAGES lines in any CHAT_RATE_WINDOW_SECONDS.
   CHAT_RATE_MAX_MESSAGES: z.coerce.number().int().min(1).default(5),

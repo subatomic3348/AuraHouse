@@ -72,6 +72,10 @@ export const MovementSnapshot = z.strictObject({
   time: z.number(),
   players: z.array(SnapshotPlayer),
   left: z.array(z.string()),
+  // Only in the snapshot you get right after joining: where YOU are. Usually the spawn point;
+  // if you were here a moment ago (reconnect, reload, new tab), the server puts you back
+  // where you were. The client jumps there before drawing its first frame.
+  self: Pose.optional(),
 });
 export type MovementSnapshot = z.infer<typeof MovementSnapshot>;
 

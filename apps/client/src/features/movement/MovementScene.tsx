@@ -124,8 +124,10 @@ function LocalPlayer({ space, appearance, displayName }: LocalPlayerProps) {
     const held = keys.current;
     const { yaw, pitch, distance } = orbit.current;
 
-    // 0. Did the server refuse a move? Then it decides where we are: jump there, and count
-    //    it as already sent, so we don't echo it straight back.
+    // 0. Did the server refuse a move, or put us somewhere on joining (snapshot `self`)?
+    //    Then it decides where we are: jump there, and count it as already sent, so we don't
+    //    echo it straight back. The camera jumps too; otherwise, after a restore across the
+    //    room, it would glide all the way over from the spawn point.
     const correction = takeCorrection();
     if (correction) {
       const c = correction.position;
@@ -133,6 +135,7 @@ function LocalPlayer({ space, appearance, displayName }: LocalPlayerProps) {
       s.facing = correction.rotation;
       s.lastSentPosition.copy(p);
       s.lastSentFacing = s.facing;
+      s.cameraTarget.set(c.x, c.y + CAMERA_TARGET_HEIGHT, c.z);
     }
 
     // 1. Input: which way do the keys point, in "screen" terms? ix = right, iz = forward.

@@ -26,6 +26,10 @@ export const movement: ClientFeature = {
         setCorrection({ position: msg.position, rotation: msg.rotation });
         break;
       case "movement:snapshot":
+        // Only the snapshot right after joining has `self`: where the server put us (spawn,
+        // or back where we stood before a reconnect). It goes through the same mailbox as a
+        // correction, so our avatar starts there on its first frame.
+        if (msg.self) setCorrection(msg.self);
         applySnapshot(msg);
         break;
     }

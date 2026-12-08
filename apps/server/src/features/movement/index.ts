@@ -4,7 +4,8 @@
 //   movement:update (client)  -> in bounds? within the movement budget?
 //                                  yes -> room.setPose(...), remember "this one changed"
 //                                  no  -> movement:correct to that client, pose unchanged
-//   room:join                 -> movement:snapshot of everyone else, to the newcomer
+//   room:join                 -> put a returning user back where they were (see lastPoses),
+//                                then movement:snapshot of everyone else + `self`, to them
 //   room:tick (every 50 ms)   -> movement:snapshot of who changed / left, to each member
 // The numbers (speeds, radius, tolerance) come from @aurahouse/protocol, the same ones the
 // client walks with, so an honest client is never corrected.
@@ -20,6 +21,7 @@ import {
   type SnapshotPlayer,
   type Vec3,
 } from "@aurahouse/protocol";
+import { config } from "../../core/config";
 import { defineHandler, type ServerFeature } from "../../core/feature";
 import type { Connection } from "../../core/realtime";
 import type { Room } from "../../core/room";
@@ -39,8 +41,21 @@ type Budget = { meters: number; refilledAt: number };
 // Room. Reset when a connection joins a Room, deleted when it leaves.
 const budgets = new Map<string, Budget>();
 
+// Where each user last stood, so a reconnect (or reload, or new tab) puts them back there
+// instead of at the spawn point. Keyed by USER id: a reconnect is a new connection with a new
+// id, but the same user. The server remembers it from moves it accepted, so the client can
+// never pick its own restore spot (the server is the authority). `leftAt` is when they left
+// (null while inside); after MOVE_RESTORE_SECONDS the entry is forgotten. Memory only: a
+// server restart forgets everyone, and they start at the spawn point again.
+type LastPose = { spaceId: string; pose: Pose; leftAt: number | null };
+const lastPoses = new Map<string, LastPose>();
+
+function isFresh(entry: LastPose, now: number): boolean {
+  return entry.leftAt === null || now - entry.leftAt <= config.MOVE_RESTORE_SECONDS * 1000;
+}
+
 // What the next tick must send. Both are emptied by the tick of their Room.
-//   changed  connection ids whose pose changed (or who just joined, at the spawn point)
+//   changed  connection ids whose pose changed (or who just joined: spawn or restored pose)
 //   left     Room id -> member ids that left, so clients remove their avatars
 const changed = new Set<string>();
 const left = new Map<string, string[]>();
@@ -116,28 +131,56 @@ export const movement: ServerFeature = {
       budget.meters -= meters;
       room.setPose(conn, next);
       changed.add(conn.id);
+      lastPoses.set(conn.user.id, { spaceId: room.id, pose: next, leftAt: null });
     }),
   },
 
   hooks: {
     "room:join"(room, conn) {
-      // A fresh start at the spawn point gets a fresh budget.
+      // A fresh start gets a fresh budget.
       budgets.set(conn.id, fullBudget());
-      // The newcomer gets everyone else right away, standing or not.
+
+      // Back soon after leaving this Space? Then stand where you were, not at the spawn point
+      // the Room put you. (Still checked against the bounds, in case the Space changed size.)
+      const entry = lastPoses.get(conn.user.id);
+      if (entry && entry.spaceId === room.id && isFresh(entry, Date.now()) && isInside(entry.pose.position, room)) {
+        room.setPose(conn, entry.pose);
+        entry.leftAt = null;
+        conn.log.info({ position: entry.pose.position }, "movement: restored last pose");
+      }
+
+      // The newcomer gets everyone else right away, standing or not, and its own pose.
       const players: SnapshotPlayer[] = [];
       for (const member of room.members()) {
         if (member.id === conn.id) continue;
         const player = toPlayer(room, member);
         if (player) players.push(player);
       }
-      conn.send({ type: "movement:snapshot", time: Date.now(), players, left: [] } satisfies MovementSnapshot);
-      // Everyone else hears about the newcomer on the next tick.
+      conn.send({
+        type: "movement:snapshot",
+        time: Date.now(),
+        players,
+        left: [],
+        self: room.poseOf(conn),
+      } satisfies MovementSnapshot);
+      // Everyone else hears about the newcomer on the next tick, already at its restored pose
+      // (all of this runs before that tick), so nobody sees it pop up at spawn first.
       changed.add(conn.id);
     },
 
     "room:leave"(room, conn) {
       budgets.delete(conn.id);
       changed.delete(conn.id);
+
+      // Start this user's restore countdown, and forget anyone whose countdown ran out, so
+      // the map doesn't grow forever.
+      const now = Date.now();
+      const entry = lastPoses.get(conn.user.id);
+      if (entry) entry.leftAt = now;
+      for (const [userId, e] of lastPoses) {
+        if (!isFresh(e, now)) lastPoses.delete(userId);
+      }
+
       // Nobody left to tell? The tick skips empty Rooms, so nothing would ever empty the list.
       if (room.size === 0) {
         left.delete(room.id);
