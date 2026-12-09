@@ -1,111 +1,151 @@
 # AuraHouse
-
-A persistent, browser-based 3D voxel world. People have avatars, join or create orgs
-(public / unlisted / gated), build Spaces (offices, rooms, personal rooms), talk by
-proximity voice/video, and build together. Full design: `docs/architecture.md`
-(read it when a task touches a part you haven't seen yet; it is the source of truth).
-
+ 
+A persistent, browser-based cartoon 3D world (toon-shaded, Clash of Clans-like look, raised
+follow camera). People have avatars, join or create orgs (public / unlisted / gated), build
+Spaces (offices, rooms, personal rooms), talk by proximity voice/video, and build together
+with grid-snapped kit pieces. Full design: `docs/architecture.md` (read it when a task
+touches a part you haven't seen yet; it is the source of truth). Art rules:
+`docs/art-style.md` (read it before any visual work).
+ 
 ## Current phase
-
-**Phase 2: Orgs and gates.** Create org, invite links, roles, public/unlisted/gated
-visibility, org-owned Spaces, personal room, portals between Spaces. OAuth (Google/GitHub)
-joins email + password here. (`docs/architecture.md` sections 2 and 4.4.)
-
-Done when: a non-member cannot load or even list a gated Space.
-
-- Not planned task by task yet: agree on the first task before building.
-- The hard-coded Lobby lookup in `presence` gives way to a `spaceId` + `canAccessSpace()`;
-  "newest tab wins" must then check every Room, not only the one being joined.
-- Do not build voice/video/Redis (Phase 3), voxel building (Phase 4), the Phase 5 extras
-  (emotes, status, notifications, moderation) or anything from v2 (Colyseus, Rapier, Studio).
-- Art style: **true voxels**. Everything (avatars included) is built from axis-aligned
-  boxes with flat colours, Minecraft-like, on the 1 m voxel grid where it makes sense.
+ 
+**Phase 2: Orgs and gates.** Create an org, invite links, roles, public / unlisted / gated
+visibility, org-owned Spaces, a personal room per user, and portals between Spaces.
+ 
+Done when: a non-member cannot load or even list a gated Space. The API, the realtime join
+and the Space list all answer as if it does not exist (404 / not in the list).
+ 
+- Build only: `space`, `org`, `membership`, `invite`, `portal` features, `permissions.ts`,
+  many Rooms (one per active Space), the org UI, and the office kit visuals.
+- Do not build voice/video/LiveKit/Redis (Phase 3), kit building (Phase 4), the avatar
+  customiser or emotes (Phase 5), or anything from v2 (Colyseus, Rapier, Studio).
+- OAuth (Google) is allowed only as the last Phase 2 task, if time allows.
 - When a phase ends, update this section.
-
-Phase 0 (done): monorepo, Fastify + `/api/debug/health`, Vite + React client, Postgres + Prisma
-`User` table, 3D test scene, feature registries, `/rt` WebSocket gateway with
-`debug:ping`/`debug:pong`. The `debug` feature stays as a dev tool.
-
-Phase 1 (done, 2026-12-09): email + password auth with a cookie JWT (also on `/rt`), voxel
-avatars with editable name and colours, one seeded Lobby Space, WASD movement with client
-prediction + server checks, 20 Hz snapshots with interpolation, one avatar per user (newest
-tab wins), reconnects that restore your pose, a ping/pong heartbeat against ghost avatars,
-and text chat with speech bubbles. Choices summed up in `docs/decisions/0010-auth-and-netcode.md`;
-explained in `docs/guide/phase-1-quiz-explained.pdf`.
-
-## Rules from Phase 1 (still apply)
-
-Auth
-
-- Email + password, hashed with bcrypt. JWT in an httpOnly cookie; no tokens in
-  localStorage. OAuth arrives in Phase 2 (with refresh tokens, see ADR 0009).
-- The WebSocket handshake on `/rt` reads the same cookie. No valid user = connection refused.
-- Never log passwords, hashes or tokens.
-
-Realtime loop (see `docs/architecture.md` section 4.2)
-
-- Client sends position + rotation about 15 times a second, only when it moved.
-- Server checks it (inside Space bounds, not faster than walking speed) and stores it in
-  memory in that Space's `Room`. Rejected moves snap the client back.
+ 
+Suggested task order (one at a time, each one runnable and testable):
+ 
+1. `Space` table + `RoomManager`: Spaces come from Postgres, one `Room` per active Space,
+   client joins with `space:join { spaceId }`. Replaces Phase 1's hard-coded Space.
+2. `Org` and `Membership` tables (roles OWNER / ADMIN / MEMBER / GUEST) + create-org API.
+3. `canAccessSpace(user, space)` in `packages/shared/src/permissions.ts`, with tests for
+   every role × visibility case before any route uses it.
+4. Visibility: public / unlisted / gated on orgs, applied to org pages and Space lists.
+5. Invite links: create, accept, expiry, max uses, role given.
+6. Realtime join checks `canAccessSpace`; removing a member kicks them from the Room.
+7. Personal room: created on sign-up, owner-only by default.
+8. Portals: a doorframe object in a Space that switches you to another Space (access
+   checked on the target).
+9. Org UI (HUD + pages): my orgs, create org, members and roles, invites, Space list.
+10. Office kit visuals (see `docs/art-style.md`, World and environment kits).
+11. Optional: Google OAuth.
+ 
+## Phase 2 rules
+ 
+Data
+- New Prisma models: `Space`, `Org`, `Membership`, `Invite`, `Portal`. Every schema change is
+  a migration; never edit the database by hand.
+- `Space` has `ownerType` (USER or ORG), bounds and a spawn point. A personal room is a
+  Space owned by a user.
+ 
+Access
+- `canAccessSpace` is the only place that decides. Routes, the realtime join and (later)
+  voice tokens call it; none re-implement it.
+- Gated org or Space + non-member = **404 at every layer**, never 403. Unlisted = reachable
+  by link but never listed. Public = listed and open.
+- Roles: OWNER (everything, one per org), ADMIN (members, invites, Spaces), MEMBER (enter,
+  chat), GUEST (enter only the Spaces they were invited to).
+- Changes to membership take effect immediately: the server removes the user from any Room
+  they can no longer access.
+ 
+Invites
+- Invite token is random (at least 128 bits) and stored only as a hash. It has an expiry,
+  a max-use count and the role it gives.
+- Never log invite tokens.
+ 
+Portals
+- A portal lives in its Space's data (position, target Space). Walking into it sends
+  `portal:enter`; the server checks access to the target, then moves you to that Room.
+- A portal to a Space you cannot access looks like a closed door; it never reveals the
+  target's name.
+ 
+## Realtime and chat rules (from Phase 1, still apply)
+ 
+- Email + password with bcrypt; JWT in an httpOnly cookie, read by the `/rt` handshake.
+  Never log passwords, hashes or tokens.
+- Client sends position + rotation ~15 times a second, only when moved. Server checks bounds
+  and walk speed, stores it in memory in the Space's `Room`, snaps back rejected moves.
 - Server ticks every 50 ms (20 Hz) and sends each client one snapshot of others who changed.
-- Client draws remote avatars ~100 ms in the past, interpolating between snapshots.
-- Your own avatar moves instantly (client-side prediction); the server only corrects.
+- Remote avatars drawn ~100 ms in the past with interpolation; own avatar predicted.
+- Movement is relative to the camera's current 90° turn; the server never sees the camera.
 - Tick rate, send rate, interpolation delay and walk speed live in `config.ts` / shared
   constants, never as magic numbers.
-- Dropped connections: the client reconnects with backoff and rejoins; the server pings
-  every socket (`RT_HEARTBEAT_SECONDS`) and drops silent ones, and restores a returning
-  user's last accepted pose (`MOVE_RESTORE_SECONDS`). Never trust a pose the client
-  proposes for itself.
-
-Chat
-
-- `chat:send` is validated (length limit, trimmed, not empty) and rate-limited per user,
-  then broadcast to the Room as `chat:message` with sender id and server timestamp.
-- Chat is not stored in the database (yet).
-
-Testing
-
-- Test every realtime change with two browser windows (one normal, one private) logged
-  in as different users.
-
+- `chat:send` is validated and rate-limited, broadcast as `chat:message`. Chat is still not
+  stored in the database.
+ 
+## Art rules (summary; details in `docs/art-style.md`)
+ 
+- Follow camera: perspective, FOV 30°, pitch 50°, Q/E turns in 90° steps, zoom 9–22 m.
+- All materials are `MeshToonMaterial` with the one shared 3-step gradient map, plus
+  inverted-hull outlines in `#221A2E`. Colours only from the palette.
+- 1 unit = 1 metre; models are `.glb` in `apps/client/public/assets/<kit>/` + `catalog.json`.
+- Phase 2 visuals: office kit, portals as glowing doorframes in the org's accent colour,
+  org UI in the chunky panel style. Avatars stay as the Phase 1 placeholder.
+ 
+## Testing
+ 
+- Test every realtime change with two browser windows (one normal, one private) logged in
+  as different users.
+- For access rules, test with three users: an org member, a non-member, and a guest.
+  The non-member must get 404 / nothing for every gated thing.
+- Test visuals on a phone browser too (target 60 fps on a mid-range phone).
+ 
+## Done phases
+ 
+- Phase 0: monorepo, Fastify + `/api/health`, Vite + React client, Postgres + Prisma `User`
+  table, feature registries, `/rt` gateway with `debug:ping`/`debug:pong` (kept as dev tool).
+- Phase 1: auth, avatar, movement with snapshots + interpolation + prediction, chat, cartoon
+  3D visual pass (camera, toon avatar placeholder, starter plaza, name tags, chat bubbles).
+ 
 ## How to work with me
-
+ 
 I am learning this stack while building it, so understanding beats speed.
-
+ 
 - Do one small task at a time. Stop when it runs, and tell me how to check it myself.
 - Explain new concepts and each new file briefly as you go, in plain language.
 - Before a task that touches several files, show a short plan and wait for my OK.
 - Prefer simple, readable code over clever code. No new library without asking;
   if one is added, write a half-page note in `docs/decisions/`.
 - Never commit for me unless I ask. Suggest a commit message when a step works.
-
+ 
 ## Stack
-
+ 
 TypeScript everywhere · pnpm workspaces · Vite + React 19 + React Three Fiber + drei +
 Zustand (client) · Fastify (HTTP) + own WebSocket layer on `ws` behind a `Room`
 interface (realtime) · Zod (validation) · PostgreSQL + Prisma · Docker Compose locally.
 Later phases: Redis (Phase 3), LiveKit (Phase 3), S3-compatible storage, one VPS for beta.
-
+ 
 ## Layout
-
+ 
 ```
 apps/client/src/
-  core/                  api client, net client, store, feature host
+  core/                  api client, net client, store, feature host, look/ (toon + palette)
   features/<name>/       SceneLayer (3D), HudLayer (2D UI), message handlers
   features/index.ts      registry of enabled client features
+apps/client/public/assets/<kit>/   .glb models + catalog.json
 apps/server/src/
-  core/                  HTTP app, realtime gateway, Room, auth, db, event bus, config.ts
+  core/                  HTTP app, realtime gateway, Room, RoomManager, auth, db, event bus, config.ts
   features/<name>/       http routes + realtime handlers + hooks
   features/index.ts      registry of enabled server features
 apps/server/prisma/schema.prisma
 packages/protocol/src/<name>.ts   Zod schemas for each feature's messages
 packages/shared/src/permissions.ts  the single source of access rules
 docs/architecture.md     full design
+docs/art-style.md        art style guide
 docs/decisions/          one short note (ADR) per big decision
 ```
-
+ 
 ## Feature contract
-
+ 
 - Server feature exports `{ name, http?, realtime?, hooks? }`. `http` registers routes
   under `/api/<name>`; `realtime` maps message types to handlers; `hooks` react to
   `room:join`, `room:leave`, `room:tick`.
@@ -115,9 +155,9 @@ docs/decisions/          one short note (ADR) per big decision
   Zod schema on the server before any handler runs.
 - Adding a feature = a protocol file + a server folder + a client folder + one line in
   each registry. It never means editing another feature's files.
-
+ 
 ## Rules (do not break these)
-
+ 
 1. Features talk only through the event bus or the shared protocol, never by importing
    each other's internals.
 2. Core never imports a feature. Features import core.
@@ -131,29 +171,25 @@ docs/decisions/          one short note (ADR) per big decision
 8. A feature can be removed from the registry and the app still runs.
 9. Each feature folder has a short `README.md`: what it does, which messages it owns.
 10. A big choice (new library, new service) gets a half-page note in `docs/decisions/`.
-
+11. Visuals: only palette colours, only the shared toon material + outline, no
+    `MeshStandardMaterial`, no post-processing until Phase 5.
+ 
 Gated orgs return **404, not 403**, to non-members, at every layer.
-
+ 
 ## Channels
-
+ 
 - HTTP `/api/...` for anything that should survive a restart.
 - WebSocket `/rt` for anything others in the same Space must see within ~100 ms.
 - LiveKit (Phase 3) for mic, camera, screen share. Media never goes through our server.
 - In the base app, HTTP and WebSocket run in one Node process on one port.
-
+ 
 ## Commands
-
-- `corepack enable`, `pnpm install`, `cp apps/server/.env.example apps/server/.env`,
-  `cp apps/client/.env.example apps/client/.env`:
-  one-time setup (Corepack installs the pinned pnpm)
+ 
 - `pnpm dev`: start client and server
 - `pnpm typecheck`: TypeScript check for all packages (must pass before every commit)
 - `pnpm lint`: lint
-- `pnpm format`: format every file with Prettier (`pnpm format:check` only reports)
-- `docker compose up -d`: start Postgres (`docker compose stop` to stop it)
-- `pnpm --filter server db:migrate`: apply migrations; after editing `schema.prisma`,
-  add `--name <what-changed>` to create a new one
-- `pnpm --filter server db:seed`: create (or update) the Lobby Space; safe to run again
-- `pnpm --filter server db:studio`: browse and edit the database in the browser
-
+- `docker compose up -d`: start Postgres
+- `pnpm --filter server prisma migrate dev`: apply schema changes
+ 
 (Keep this list in sync when scripts change.)
+ 
