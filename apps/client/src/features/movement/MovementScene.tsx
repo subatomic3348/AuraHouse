@@ -39,7 +39,7 @@ import { clearRemotes } from "./remotes";
 import { RemotePlayers } from "./RemotePlayers";
 import { useKeys } from "./useKeys";
 import { useOrbitDrag } from "./useOrbitDrag";
-import { stepWalkCycle, VoxelAvatar, type WalkCycle } from "./VoxelAvatar";
+import { stepWalkCycle, ToonAvatar, type WalkCycle } from "./ToonAvatar";
 
 // Seconds between two movement:update messages (1/15 s ≈ 67 ms).
 const SEND_INTERVAL = 1 / MOVE_SEND_RATE_HZ;
@@ -86,7 +86,7 @@ function LocalPlayer({ space, appearance, displayName }: LocalPlayerProps) {
   const orbit = useOrbitDrag();
   // The three.js group holding the avatar; the loop moves and turns it.
   const avatar = useRef<Group>(null);
-  // The limbs' walk cycle, read by VoxelAvatar.
+  // The limbs' walk cycle, read by ToonAvatar.
   const walk = useRef<WalkCycle>({ phase: 0, swing: 0 });
   // The walkable box (same helper the server checks with). Only changes with the Space.
   const bounds = walkableBounds(space);
@@ -232,7 +232,7 @@ function LocalPlayer({ space, appearance, displayName }: LocalPlayerProps) {
 
   return (
     <group ref={avatar} position={[space.spawn.x, space.spawn.y, space.spawn.z]}>
-      <VoxelAvatar appearance={appearance} walk={walk} />
+      <ToonAvatar appearance={appearance} walk={walk} />
       <NameTag name={displayName} />
     </group>
   );

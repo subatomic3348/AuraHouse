@@ -10,7 +10,8 @@ the past, sliding smoothly between them (interpolation).
   One `useFrame` loop does the per-frame work: keys → camera-relative direction → speed ×
   dt → clamp to the floor bounds → facing, limb swing, follow camera → every 1/15 s, send
   the pose if it changed. A pending server correction is applied at the start of a frame.
-- `VoxelAvatar`: the avatar in our art style (true voxels: boxes only). Yours is coloured from
+- `ToonAvatar`: the toon-shaded avatar placeholder (sphere head, pear-shaped body, outlines;
+  see `docs/art-style.md`). Colours are snapped to the palette. Yours is coloured from
   `me.avatar.appearance` in core's session store, the others from core's looks store
   (`core/looks.ts`, filled by presence, updated by the avatar feature; grey until known).
   `stepWalkCycle` swings the limbs by distance walked; used for every avatar.
@@ -24,7 +25,7 @@ the past, sliding smoothly between them (interpolation).
 - `NameTag`: the name above an avatar (yours from the session store, the others from the
   looks store). A drei `<Html>` label: a DOM `<div>` that follows a 3D point, so it is
   crisp, faces the camera and needs no font file. Height in `config.ts` (`NAME_TAG_HEIGHT`).
-- `RemotePlayers`: one `VoxelAvatar` + `NameTag` per remote player, placed every frame from
+- `RemotePlayers`: one `ToonAvatar` + `NameTag` per remote player, placed every frame from
   `sampleRemote`. Remotes are cleared when the Space changes or the connection drops.
 - **Anchors**: every avatar's `<group>` (yours under `selfId` from core's `useSpaceStore`,
   the others under their member id) is registered in core's `core/avatars.ts`, so other

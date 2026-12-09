@@ -13,7 +13,7 @@ export const CHAT_BUBBLE_MS = 5000;
 // The 3D point a bubble hangs from, in meters above the avatar's feet. The same height as the
 // name tag's centre (movement's NAME_TAG_HEIGHT); the bubble's CSS then lifts it by
 // BUBBLE_LIFT_PX, so it always sits just above the tag, however far you zoom out.
-export const BUBBLE_HEIGHT = 2.15;
+export const BUBBLE_HEIGHT = 2.25;
 export const BUBBLE_LIFT_PX = 16;
 // Widest a bubble gets before its text wraps, in pixels.
 export const BUBBLE_MAX_WIDTH_PX = 220;

@@ -3,7 +3,7 @@
 Change how you look, and see others change theirs live.
 
 - `HudLayer` (`AvatarHud`): an "Edit avatar" button that opens a small form: display name,
-  body colour (8 swatches + the browser's colour picker), a preview, Save / Cancel. The form
+  body colour (the 10 palette clothing colours), a preview, Save / Cancel. The form
   edits a draft; nothing changes until Save. The draft is checked with the shared
   `UpdateAvatarBody` schema first (instant feedback), then sent with `PUT /api/avatar`
   (`apiPut` in `core/api.ts`). Server problems (`issues` of a 400) are listed in the form.

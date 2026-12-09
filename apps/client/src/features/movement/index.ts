@@ -1,4 +1,4 @@
-// Movement feature: your own voxel avatar, WASD + Shift to move, a third-person follow
+// Movement feature: your own toon avatar, WASD + Shift to move, a third-person follow
 // camera, the Space's floor bounds, and everyone else's avatars. The scene sends your pose
 // to the server (movement:update); onMessage handles a refused move (movement:correct) and
 // the others' poses (movement:snapshot).

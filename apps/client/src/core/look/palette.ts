@@ -51,6 +51,11 @@ export const CLOTHING = {
   charcoal: "#3A3A48",
 } as const;
 
+// The clothing colours as a list (for pickers and nearestColor). The cast only tells
+// TypeScript what we can see above: the list has at least one entry.
+type ClothingColor = (typeof CLOTHING)[keyof typeof CLOTHING];
+export const CLOTHING_COLORS = Object.values(CLOTHING) as [ClothingColor, ...ClothingColor[]];
+
 // 2D interface colours (panels, buttons, name tags).
 export const UI = {
   panel: "#FFF8EC",
@@ -76,3 +81,27 @@ export type PaletteColor =
   | (typeof SKIN)[number]
   | (typeof HAIR)[number]
   | (typeof CLOTHING)[keyof typeof CLOTHING];
+
+// The colour in `choices` closest to `hex` (straight-line distance between the red, green
+// and blue values). Used where a colour comes from outside the palette, like an avatar
+// colour saved before the palette existed: we draw the nearest palette colour instead.
+export function nearestColor<T extends string>(hex: string, choices: readonly [T, ...T[]]): T {
+  const [r, g, b] = toRgb(hex);
+  let best = choices[0];
+  let bestDistance = Infinity;
+  for (const choice of choices) {
+    const [cr, cg, cb] = toRgb(choice);
+    const distance = (r - cr) ** 2 + (g - cg) ** 2 + (b - cb) ** 2;
+    if (distance < bestDistance) {
+      best = choice;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+// "#7cc75a" -> [124, 199, 90]: the red, green and blue values (0..255).
+function toRgb(hex: string): [number, number, number] {
+  const channel = (start: number) => parseInt(hex.slice(start, start + 2), 16);
+  return [channel(1), channel(3), channel(5)];
+}

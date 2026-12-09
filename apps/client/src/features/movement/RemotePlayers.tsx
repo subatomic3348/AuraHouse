@@ -1,4 +1,4 @@
-// The other people in the Space, drawn as voxel avatars ~100 ms in the past (see remotes.ts).
+// The other people in the Space, drawn as toon avatars ~100 ms in the past (see remotes.ts).
 //
 // React only decides *which* avatars exist (one per entry in useRemoteStore). Where each one
 // stands is set every frame inside useFrame, straight on the three.js group, like your own
@@ -14,7 +14,7 @@ import { UNKNOWN_LOOKS, useLooksStore } from "../../core/looks";
 import { MAX_FRAME_DT } from "./config";
 import { NameTag } from "./NameTag";
 import { remoteRenderTime, sampleRemote, useRemoteStore, type MutablePose } from "./remotes";
-import { stepWalkCycle, VoxelAvatar, type WalkCycle } from "./VoxelAvatar";
+import { stepWalkCycle, ToonAvatar, type WalkCycle } from "./ToonAvatar";
 
 export function RemotePlayers() {
   const players = useRemoteStore((s) => s.players);
@@ -63,7 +63,7 @@ function RemotePlayer({ id }: { id: string }) {
 
   return (
     <group ref={group}>
-      <VoxelAvatar appearance={looks.appearance} walk={walk} />
+      <ToonAvatar appearance={looks.appearance} walk={walk} />
       <NameTag name={looks.displayName} />
     </group>
   );

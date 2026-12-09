@@ -10,10 +10,11 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { AvatarLooks, UpdateAvatarBody } from "@aurahouse/protocol";
 import { ApiError, apiPut } from "../../core/api";
+import { CLOTHING_COLORS, nearestColor, SKIN } from "../../core/look";
 import { setMyLooks, useSessionStore } from "../../core/session";
 
-// Quick picks. The native colour picker next to them allows any other colour.
-const SWATCHES = ["#4f8cff", "#ff6b6b", "#51cf66", "#fcc419", "#cc5de8", "#20c997", "#ff922b", "#495057"];
+// The body colours you can pick: the palette's clothing colours (docs/art-style.md).
+const SWATCHES = CLOTHING_COLORS;
 
 export function AvatarHud() {
   const me = useSessionStore((s) => s.me);
@@ -73,7 +74,10 @@ export function AvatarHud() {
     );
   }
 
-  const body = draft.appearance.bodyColor.toLowerCase();
+  // An older look may hold a colour from before the palette; show the nearest palette one,
+  // the same colour the 3D avatar is drawn in.
+  const body = nearestColor(draft.appearance.bodyColor, SWATCHES);
+  const head = nearestColor(draft.appearance.headColor, SKIN);
 
   return (
     <form onSubmit={onSave} style={styles.panel}>
@@ -105,22 +109,13 @@ export function AvatarHud() {
               style={{ ...styles.swatch, background: color, outline: body === color ? "2px solid #1b1f24" : "none" }}
             />
           ))}
-          {/* The browser's own colour picker; its value is always "#rrggbb". */}
-          <input
-            type="color"
-            value={body}
-            onChange={(e) => setBodyColor(e.target.value)}
-            title="Any colour"
-            aria-label="custom body colour"
-            style={styles.colorInput}
-          />
         </div>
       </div>
 
-      {/* Preview: a tiny voxel head over a body, with the name as it will show. */}
+      {/* Preview: a tiny head over a body, with the name as it will show. */}
       <div style={styles.preview}>
         <div>
-          <div style={{ ...styles.previewHead, background: draft.appearance.headColor }} />
+          <div style={{ ...styles.previewHead, background: head }} />
           <div style={{ ...styles.previewBody, background: body }} />
         </div>
         <span>{draft.displayName.trim() || "…"}</span>
@@ -162,9 +157,8 @@ const styles = {
   input: { padding: "4px 6px", fontSize: 14 },
   swatches: { display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" },
   swatch: { width: 24, height: 24, border: "1px solid #0003", borderRadius: 3, cursor: "pointer", padding: 0 },
-  colorInput: { width: 32, height: 26, padding: 0, border: "none", background: "none", cursor: "pointer" },
   preview: { display: "flex", alignItems: "center", gap: 10, fontFamily: "ui-monospace, monospace" },
-  previewHead: { width: 16, height: 16, margin: "0 auto" },
+  previewHead: { width: 16, height: 16, margin: "0 auto", borderRadius: "50%" },
   previewBody: { width: 20, height: 20 },
   errors: { margin: 0, paddingLeft: 18, color: "#cf222e", fontSize: 13 },
   actions: { display: "flex", gap: 8 },
