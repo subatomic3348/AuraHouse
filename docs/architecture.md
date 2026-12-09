@@ -4,20 +4,20 @@ Nov 23, 2026 · @denji
 
 ## 1. Vision and core concepts
 
-AuraHouse is a persistent, browser-based 3D voxel ("3D pixel art") world. Everyone has an avatar. People join or create orgs, and an org can be gated so non-members can neither enter nor see inside. Inside, people build offices and rooms, walk up to each other to talk by voice or video, and build things together.
+AuraHouse is a persistent, browser-based cartoon 3D world: toon-shaded, chunky low-poly, seen from a raised follow camera. Everyone has an avatar. People join or create orgs, and an org can be gated so non-members can neither enter nor see inside. Inside, people build offices and rooms, walk up to each other to talk by voice or video, and build things together.
 
 The idea will keep growing, so the most important early decision is a shared vocabulary. Every future feature should attach to one of these nouns instead of inventing new ones.
 
 | Concept | What it is | Example |
 | --- | --- | --- |
 | User | A real account (email/OAuth login) | you@mail.com |
-| Avatar | A user's 3D voxel character and its appearance | blue hoodie, cat ears |
+| Avatar | A user's toon-shaded 3D character and its appearance | blue hoodie, cat ears |
 | World | The public layer everyone lands in; holds the public plaza and org entrances | AuraHouse main world |
 | Org | A group with members and roles; visibility is `public`, `unlisted` or `gated` | "Pixel Studio" |
 | Membership | A User's role in an Org: `owner`, `admin`, `member`, `guest` | you = admin of Pixel Studio |
 | Space | One explorable 3D map. Belongs to the World, an Org or a User (personal room). It is the unit of realtime sync | Pixel Studio HQ |
 | Zone | An area inside a Space with rules: private room, meeting room, stage, quiet area, listening room | "Room 2" with a door only admins open |
-| Object | Anything placed in a Space: voxel blocks, furniture, whiteboards, screens, portals | a whiteboard on the wall |
+| Object | Anything placed in a Space: kit pieces (floors, walls, furniture), whiteboards, screens, portals | a whiteboard on the wall |
 | Session | A live connection of one Avatar inside one Space | you, now, at (12, 0, 5) |
 | Experience (v2) | A game or interactive activity built in the Creator Studio and published by a User or Org | "Moto Race" by Pixel Studio |
 | Instance (v2) | One running copy of an Experience with its own players, separate from social Spaces | Race #42, 8 riders |
@@ -37,7 +37,7 @@ Build v1 (the social world) in five phases, then v2 (the creator platform, secti
 | 1. Walk together | Login, avatar, one Space, WASD movement, see others move in real time, text chat in the Space | Two browsers see each other walk and chat |
 | 2. Orgs and gates | Create org, invite links, roles, public/unlisted/gated visibility, org-owned Spaces, personal room, portals between Spaces | A non-member cannot load or even list a gated Space |
 | 3. Talk | Proximity voice (louder when closer), video bubbles, private Zones (only people in the room hear each other), mute/deafen, screen share, Aura listening rooms | Walking into a room switches you into that room's call |
-| 4. Build | Voxel placing/removing, furniture catalogue, build permissions per role, undo, Space templates (office, café, classroom) | Two people edit the same room and see each other's blocks instantly |
+| 4. Build | Kit building: place catalog pieces on a 1 m grid, rotate in 90° steps, recolour from the palette, undo, build permissions per role, Space templates (office, café, classroom) | Two people edit the same room and see each other's pieces instantly |
 | 5. Live together | Avatar customiser, emotes, status ("focusing"), presence list per org, notifications, mobile-friendly controls, moderation (kick, ban, report) | 20 friends use it daily for a week |
 | 6. Built-in games (v2) | 2–3 first-party Experiences (race, tag/shooter, obstacle course) on the internal game API; portals from Spaces into Instances; physics; leaderboards | Friends race each other with no noticeable lag |
 | 7. Creator Studio: build + rules (v2) | Visual builder, When → If → Do rule blocks, templates, instant Play, drafts vs published, history and undo | A non-coder publishes a working obstacle course |
@@ -113,7 +113,7 @@ A gated org must be invisible to non-members at every layer, not just hidden in 
 
 ### 4.5 Building edits
 
-A Space's voxels are split into 16×16×16 **chunks**. A build action is sent as an operation (`place block (x,y,z) type 7`). The server checks the build permission, applies it to the in-memory chunk, gives it a sequence number and broadcasts it. Dirty chunks are saved to the database every few seconds and when the Space empties. Later, for rich co-editing such as whiteboards, use a CRDT library (Yjs) inside that one feature.
+A Space's build is a list of **placed objects**: kit pieces from `catalog.json`, each on the 1 m grid with a 90° rotation and palette colours. A build action is sent as an operation (`place catalogId at (x,y,z) rot 90`, `remove objectId`). The server checks the build permission, applies it to the Space's in-memory object list, gives it a sequence number and broadcasts it. Changes are saved as `PlacedObject` rows every few seconds and when the Space empties. Later, for rich co-editing such as whiteboards, use a CRDT library (Yjs) inside that one feature.
 
 ## 5. Data model
 
@@ -128,7 +128,7 @@ Eight tables carry Phases 1–4; they will live in `apps/server/prisma/schema.pr
 | `Invite` | orgId, code, role, expiresAt, maxUses, uses | Invite links |
 | `Space` | id, name, ownerType (`WORLD`/`ORG`/`USER`), orgId?, userId?, visibility, spawn point, size | One 3D map |
 | `Zone` | spaceId, name, kind (`ROOM`/`MEETING`/`STAGE`/`QUIET`), bounds (box), minRole | Private rooms and call areas |
-| `Chunk` | spaceId, cx, cy, cz, data (bytes), version | 16³ voxels each; unique on (spaceId, cx, cy, cz) |
+| `PlacedObject` | id, spaceId, catalogId, x, y, z (grid position), rotation (0/90/180/270), colorSlots (palette ids), placedBy (userId) | One kit piece placed in a Space; catalogId comes from `catalog.json` |
 
 Not in the database on purpose: avatar positions, who is online, and who is speaking. Those live in server memory (and later Redis).
 
@@ -232,7 +232,7 @@ Walking needs 20 Hz snapshots and smoothing; racing and shooting need more.
 
 ### 7.7 Assets and content safety
 
-- Uploads (glTF models, `.vox` voxel files, sounds, textures) go to object storage with size limits, automatic checks and a report button.
+- Uploads (glTF models, sounds, textures) go to object storage with size limits, automatic checks and a report button.
 - Each Experience has a content rating (a shooter might be 13+), set by the creator and checked by moderation.
 - Publishing to everyone needs a verified creator account; org-only publishing does not.
 
@@ -273,7 +273,7 @@ Learn each topic just before the phase that needs it, not all up front. The last
 | 9 | SQL + PostgreSQL + Prisma | tables, keys, joins, indexes, transactions, migrations | write the "orgs I'm a member of" query by hand | Phase 2 |
 | 10 | Auth and security | hashing, JWT, cookies, sessions, OWASP Top 10, RBAC | explain exactly how a non-member is stopped from seeing a gated org | Phase 2 |
 | 11 | WebRTC + LiveKit | SFU vs P2P, ICE/STUN/TURN, tracks, rooms, tokens, Web Audio API | say why someone can't hear another person: token, mic permission, subscription or TURN | Phase 3 |
-| 12 | Voxel engines | chunks, greedy meshing, raycasting to pick a block, texture atlases | explain why building got slow and how chunk meshing fixes it | Phase 4 |
+| 12 | Kit building | glTF loading, raycasting to the grid, instanced meshes, undo stacks | place 100 chairs at one draw call and undo the last placement | Phase 4 |
 | 13 | Docker + Linux + deployment | images, compose, volumes, ports, reverse proxy (Caddy), DNS, TLS | deploy to a fresh VPS and read the logs when it fails | Phase 4 |
 | 14 | System design | caching, pub/sub, horizontal scaling, sticky sessions, observability | sketch stage 2 of the scaling table and justify it | Phase 5 |
 
@@ -327,8 +327,8 @@ A request like this gets fixed in one reply, and writing it often reveals the bu
 
 ### Open questions to research
 
-- [x] Art direction: true voxels (Minecraft-like) or low-poly "3D pixel" models (like Crossy Road)? This changes the avatar and building tools. **Decided (Phase 1): true voxels.**
-- [ ] Avatar format: build avatars from voxels in-app, or import `.vox` files from MagicaVoxel?
+- [x] Art direction: true voxels, 2D, or cartoon 3D? This changes the avatar and building tools. **Decided: cartoon 3D** (toon-shaded, raised follow camera, kit building). See [ADR 0011](decisions/0011-cartoon-3d.md) and [art style](art-style.md).
+- [x] Avatar format: **Decided:** modular glTF parts (body, hair, top, bottom, shoes, accessories) on one shared skeleton, coloured from the palette. See [art style](art-style.md#characters).
 - [ ] Competitors to study: Gather, SpatialChat, Kumospace, WorkAdventure (open source, worth reading), Roblox and Minecraft for building UX.
 - [ ] Business model: free personal rooms + paid org seats is the usual one; check what teams pay today.
 - [ ] Self-hosted LiveKit vs LiveKit Cloud: compare cost at 50, 500 and 5,000 monthly users.
