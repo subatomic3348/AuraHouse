@@ -84,7 +84,8 @@ Portals
  
 ## Art rules (summary; details in `docs/art-style.md`)
  
-- Follow camera: perspective, FOV 30°, pitch 50°, Q/E turns in 90° steps, zoom 9–22 m.
+- Follow camera: perspective, FOV 30°, pitch 50° (drag tilts 15–70°, springs back), Q/E
+  turns in 90° steps, zoom 9–35 m.
 - All materials are `MeshToonMaterial` with the one shared 3-step gradient map, plus
   inverted-hull outlines in `#221A2E`. Colours only from the palette.
 - 1 unit = 1 metre; models are `.glb` in `apps/client/public/assets/<kit>/` + `catalog.json`.

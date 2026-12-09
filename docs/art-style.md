@@ -18,14 +18,14 @@ References for mood (not to copy): Clash of Clans and Clash Royale for chunky sh
 
 ## Camera and world scale
 
-The camera is a raised, angled perspective camera that follows your avatar; players can turn it in 90° steps and zoom, but never tilt it.
+The camera is a raised, angled perspective camera that follows your avatar; players can turn it in 90° steps and zoom. Dragging can tilt it briefly to look ahead, but it always springs back to the resting angle.
 
 | Setting | Value | Why |
 | --- | --- | --- |
 | Camera type | Perspective, field of view 30° | Narrow lens looks almost isometric but keeps depth |
-| Pitch (look-down angle) | 50° | Shows faces and floors at once |
+| Pitch (look-down angle) | 50° resting; drag tilts 15–70°, springs back on release | Shows faces and floors at once; a peek ahead when needed |
 | Yaw (turn) | 45° start, snaps in 90° steps | Rooms always line up the same 4 ways |
-| Distance to avatar | 14 m default, zoom 9–22 m | Close for chatting, far for building |
+| Distance to avatar | 18 m default, zoom 9–35 m | Close for chatting, far enough to see a whole 32 m Space |
 | Follow | Smooth follow of own avatar, about 0.15 s lag | Feels soft, not jerky |
 | Indoors | Walls between camera and avatar fade to 15% or drop to 0.4 m stubs | Cutaway, like the preview's front walls |
 

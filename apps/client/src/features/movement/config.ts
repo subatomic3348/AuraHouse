@@ -7,24 +7,40 @@
 export const MAX_FRAME_DT = 0.1;
 
 // --- Camera ---
-// The camera looks at a point this high above the avatar's feet (about its chest/head).
-export const CAMERA_TARGET_HEIGHT = 1.2;
-// Distance from that point to the camera, in meters: start value and scroll-zoom limits.
-export const CAMERA_DISTANCE = 7;
-export const CAMERA_DISTANCE_MIN = 3;
-export const CAMERA_DISTANCE_MAX = 15;
-// Pitch = how far above the avatar the camera sits, as an angle (radians) up from level.
-// 0 would be level with the target, π/2 straight down from above.
-export const CAMERA_PITCH = 0.45;
-export const CAMERA_PITCH_MIN = 0.1;
-export const CAMERA_PITCH_MAX = 1.3;
-// Radians the camera turns per pixel of mouse drag.
+// The raised follow camera from docs/art-style.md ("Camera and world scale"). The server
+// never sees the camera, so these live here, not in @aurahouse/protocol.
+const DEG = Math.PI / 180; // multiply degrees by this to get radians
+
+// Lens: field of view in degrees, top to bottom. Narrow (30°) looks almost isometric but
+// keeps some depth.
+export const CAMERA_FOV = 30;
+// How steeply the camera looks down at the avatar: 0 = level, 90° = straight down. 50° is
+// the resting view. Dragging up/down tilts it within MIN..MAX to peek ahead; on release it
+// springs back to 50°.
+export const CAMERA_PITCH = 50 * DEG;
+export const CAMERA_PITCH_MIN = 15 * DEG;
+export const CAMERA_PITCH_MAX = 70 * DEG;
+// Turn around the avatar (yaw): where it starts, and how far one Q / E press turns it.
+// Turns snap in 90° steps so rooms always line up one of the same 4 ways.
+export const CAMERA_START_YAW = 45 * DEG;
+export const CAMERA_TURN_STEP = 90 * DEG;
+// The camera looks at a point this high above the avatar's feet (about its chest).
+export const CAMERA_TARGET_HEIGHT = 1.0;
+// Distance from that point to the camera, in meters: start value and wheel-zoom limits.
+// With the narrow lens, 35 m shows about 33 × 24 m of floor: a whole 32 × 32 m Space.
+export const CAMERA_DISTANCE = 18;
+export const CAMERA_DISTANCE_MIN = 9;
+export const CAMERA_DISTANCE_MAX = 35;
+// Radians the camera turns per pixel of left-drag. On release it glides to the nearest
+// 90° step, so a drag is just a looser way to pick one of the 4 turns.
 export const DRAG_SENSITIVITY = 0.005;
 // Meters zoomed per unit of wheel scroll (one mouse-wheel notch is ~100 units).
 export const ZOOM_SENSITIVITY = 0.01;
-// How quickly the camera catches up with the avatar. Higher = snappier (see "damp" in
-// MovementScene). At 10, it covers ~63% of the gap in 0.1 s.
-export const CAMERA_FOLLOW_SHARPNESS = 10;
+// How quickly things catch up with where they should be. Higher = snappier (see "damp" in
+// math.ts). Follow at 7 = about 0.15 s lag behind the avatar, soft but not floaty.
+export const CAMERA_FOLLOW_SHARPNESS = 7;
+export const CAMERA_TURN_SHARPNESS = 8; // also used for tilt
+export const CAMERA_ZOOM_SHARPNESS = 8;
 
 // --- Avatar ---
 // How quickly the avatar turns to face the way it walks. Higher = snappier.

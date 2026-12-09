@@ -32,7 +32,11 @@ the past, sliding smoothly between them (interpolation).
   features can attach things to it (chat's speech bubbles) without importing movement.
 - `math.ts`: `clamp`, `damp`, `wrapAngle`, `turnTowards`, `lerp`, shared by all of the above.
 - `useKeys`: held keys (`KeyboardEvent.code`) in a ref. Ignored while typing in a text field.
-- `useOrbitDrag`: left-drag on the canvas turns the camera, the wheel zooms; values in a ref.
+- `useFollowCamera`: Q / E turn the camera 90° around the avatar, left-drag turns it freely
+  and snaps to the nearest 90° step on release (dragging up/down tilts it 15–70° to look
+  ahead, springing back to 50° on release), the wheel zooms (9–35 m);
+  it stores the target yaw and distance in a ref, and the frame loop glides the camera
+  there. Raised follow camera from `docs/art-style.md`: FOV 30°, fixed 50° pitch.
 - `corrections.ts`: one-slot mailbox. `onMessage` puts a corrected pose in (from
   `movement:correct`, or the `self` of the snapshot after joining), the frame loop takes it
   out at the start of the next frame, jumps the avatar and the camera there.
@@ -44,8 +48,8 @@ the past, sliding smoothly between them (interpolation).
 Per-frame values live in refs, never in React or Zustand state, so walking re-renders
 nothing.
 
-Controls: WASD to walk (relative to the camera), hold Shift to run, left-drag to turn the
-camera, scroll to zoom.
+Controls: WASD to walk (relative to the camera's current 90° turn), hold Shift to run, Q / E
+or left-drag to turn the camera, scroll to zoom.
 
 ## Realtime messages
 

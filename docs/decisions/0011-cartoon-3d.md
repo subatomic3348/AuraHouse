@@ -15,7 +15,7 @@ cartoon 3D.
 
 - toon-shaded `MeshToonMaterial` with one shared 3-step gradient, plus `#221A2E` outlines
 - one fixed palette, chunky rounded low-poly models from `.glb` kits listed in `catalog.json`
-- a raised follow camera (perspective, FOV 30°, pitch 50°, 90° turns with Q/E, zoom 9–22 m)
+- a raised follow camera (perspective, FOV 30°, pitch 50° with a drag-to-peek tilt that springs back, 90° turns with Q/E, zoom 9–35 m)
 - building with **grid-snapped kit pieces** (1 m grid, 90° turns) instead of single blocks
 
 ## Why

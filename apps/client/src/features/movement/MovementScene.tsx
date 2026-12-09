@@ -8,8 +8,8 @@
 // moves three.js objects directly. That's how R3F stays fast: 60 React re-renders per
 // second would be slow and pointless.
 import { useEffect, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
-import { Vector3, type Group } from "three";
+import { useFrame, useThree } from "@react-three/fiber";
+import { PerspectiveCamera, Vector3, type Group } from "three";
 import {
   MOVE_SEND_RATE_HZ,
   RUN_SPEED,
@@ -26,7 +26,10 @@ import { useSessionStore } from "../../core/session";
 import { useSpaceStore } from "../../core/space";
 import {
   CAMERA_FOLLOW_SHARPNESS,
+  CAMERA_FOV,
   CAMERA_TARGET_HEIGHT,
+  CAMERA_TURN_SHARPNESS,
+  CAMERA_ZOOM_SHARPNESS,
   MAX_FRAME_DT,
   SEND_MIN_DISTANCE,
   SEND_MIN_TURN,
@@ -38,7 +41,7 @@ import { clamp, damp, turnTowards, wrapAngle } from "./math";
 import { clearRemotes } from "./remotes";
 import { RemotePlayers } from "./RemotePlayers";
 import { useKeys } from "./useKeys";
-import { useOrbitDrag } from "./useOrbitDrag";
+import { useFollowCamera } from "./useFollowCamera";
 import { stepWalkCycle, ToonAvatar, type WalkCycle } from "./ToonAvatar";
 
 // Seconds between two movement:update messages (1/15 s ≈ 67 ms).
@@ -83,7 +86,8 @@ type LocalPlayerProps = { space: SpaceInfo; appearance: AvatarAppearance; displa
 
 function LocalPlayer({ space, appearance, displayName }: LocalPlayerProps) {
   const keys = useKeys();
-  const orbit = useOrbitDrag();
+  // Where Q / E and the wheel want the camera (target yaw and distance).
+  const cameraTargets = useFollowCamera();
   // The three.js group holding the avatar; the loop moves and turns it.
   const avatar = useRef<Group>(null);
   // The limbs' walk cycle, read by ToonAvatar.
@@ -92,6 +96,16 @@ function LocalPlayer({ space, appearance, displayName }: LocalPlayerProps) {
   const bounds = walkableBounds(space);
   // Our own member id, so our avatar is registered under the same id others' messages use.
   const selfId = useSpaceStore((s) => s.selfId);
+
+  // Use the style guide's narrow lens. Changing a camera's lens needs
+  // updateProjectionMatrix(), which rebuilds the maths that turns 3D into screen pixels.
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    if (camera instanceof PerspectiveCamera) {
+      camera.fov = CAMERA_FOV;
+      camera.updateProjectionMatrix();
+    }
+  }, [camera]);
 
   // Tell core where our avatar is (see core/avatars.ts), like RemotePlayer does for others.
   useEffect(() => {
@@ -107,6 +121,11 @@ function LocalPlayer({ space, appearance, displayName }: LocalPlayerProps) {
     facing: 0,
     // The point the camera looks at. It chases the avatar with a little lag.
     cameraTarget: new Vector3(space.spawn.x, space.spawn.y + CAMERA_TARGET_HEIGHT, space.spawn.z),
+    // The camera's yaw and distance as shown right now. They glide towards the targets set
+    // by Q / E and the wheel, so turns and zooms are smooth.
+    cameraYaw: cameraTargets.current.yaw,
+    cameraPitch: cameraTargets.current.pitch,
+    cameraDistance: cameraTargets.current.distance,
     // A scratch vector reused every frame, so we don't create garbage 60 times a second.
     scratch: new Vector3(),
     // The pose we last sent to the server (the server starts us at spawn, facing 0, too),
@@ -117,12 +136,14 @@ function LocalPlayer({ space, appearance, displayName }: LocalPlayerProps) {
   });
 
   // Runs once per rendered frame, before drawing. `delta` = seconds since the last frame.
-  useFrame(({ camera }, delta) => {
+  useFrame((_frame, delta) => {
     const s = state.current;
     const p = s.position;
     const dt = Math.min(delta, MAX_FRAME_DT);
     const held = keys.current;
-    const { yaw, pitch, distance } = orbit.current;
+    // WASD follows the *target* yaw, not the gliding one: right after pressing E, W already
+    // means the new "up the screen", instead of an odd angle halfway through the turn.
+    const yaw = cameraTargets.current.yaw;
 
     // 0. Did the server refuse a move, or put us somewhere on joining (snapshot `self`)?
     //    Then it decides where we are: jump there, and count it as already sent, so we don't
@@ -190,19 +211,23 @@ function LocalPlayer({ space, appearance, displayName }: LocalPlayerProps) {
       avatar.current.rotation.y = s.facing;
     }
 
-    // 8. Camera. First let the look-at point chase the avatar (smoothed, so the camera
-    //    doesn't jerk). Then place the camera on a sphere around that point using
-    //    "spherical coordinates": yaw turns around the vertical axis, pitch lifts it up.
+    // 8. Camera. First let the look-at point chase the avatar, and the shown yaw, pitch
+    //    and distance glide towards their targets (all smoothed, so nothing jerks). Then
+    //    place the camera on a sphere around that point using "spherical coordinates": yaw
+    //    turns around the vertical axis, pitch lifts it up.
     //      horizontal distance = distance·cos(pitch),  height = distance·sin(pitch)
     //      x = sin(yaw)·horizontal,  z = cos(yaw)·horizontal
     const target = s.scratch.set(p.x, p.y + CAMERA_TARGET_HEIGHT, p.z);
     s.cameraTarget.lerp(target, damp(CAMERA_FOLLOW_SHARPNESS, dt));
+    s.cameraYaw += (yaw - s.cameraYaw) * damp(CAMERA_TURN_SHARPNESS, dt);
+    s.cameraPitch += (cameraTargets.current.pitch - s.cameraPitch) * damp(CAMERA_TURN_SHARPNESS, dt);
+    s.cameraDistance += (cameraTargets.current.distance - s.cameraDistance) * damp(CAMERA_ZOOM_SHARPNESS, dt);
     const t = s.cameraTarget;
-    const horizontal = distance * Math.cos(pitch);
+    const horizontal = s.cameraDistance * Math.cos(s.cameraPitch);
     camera.position.set(
-      t.x + Math.sin(yaw) * horizontal,
-      t.y + distance * Math.sin(pitch),
-      t.z + Math.cos(yaw) * horizontal,
+      t.x + Math.sin(s.cameraYaw) * horizontal,
+      t.y + s.cameraDistance * Math.sin(s.cameraPitch),
+      t.z + Math.cos(s.cameraYaw) * horizontal,
     );
     camera.lookAt(t);
 
