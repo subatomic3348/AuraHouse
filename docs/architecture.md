@@ -327,7 +327,7 @@ A request like this gets fixed in one reply, and writing it often reveals the bu
 
 ### Open questions to research
 
-- [ ] Art direction: true voxels (Minecraft-like) or low-poly "3D pixel" models (like Crossy Road)? This changes the avatar and building tools.
+- [x] Art direction: true voxels (Minecraft-like) or low-poly "3D pixel" models (like Crossy Road)? This changes the avatar and building tools. **Decided (Phase 1): true voxels.**
 - [ ] Avatar format: build avatars from voxels in-app, or import `.vox` files from MagicaVoxel?
 - [ ] Competitors to study: Gather, SpatialChat, Kumospace, WorkAdventure (open source, worth reading), Roblox and Minecraft for building UX.
 - [ ] Business model: free personal rooms + paid org seats is the usual one; check what teams pay today.

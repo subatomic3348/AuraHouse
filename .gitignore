@@ -254,3 +254,6 @@ generated/
 # Uncomment if documentation is generated:
 # docs/_build/
 # docs/.vuepress/dist/
+
+# Local curl cookie jar (may hold a login token)
+jar

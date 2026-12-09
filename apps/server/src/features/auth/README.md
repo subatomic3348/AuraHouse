@@ -20,4 +20,5 @@ Body schemas in `packages/protocol/src/auth.ts`. `MeResponse` =
 
 ## Realtime messages
 
-None.
+None. The same session cookie also authenticates the `/rt` WebSocket handshake
+(see `core/realtime.ts`).

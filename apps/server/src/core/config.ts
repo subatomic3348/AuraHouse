@@ -26,6 +26,10 @@ const configSchema = z.object({
   // Largest WebSocket message the server accepts, in bytes. A bigger one closes that
   // socket, so one client can't make the server buffer huge messages.
   RT_MAX_MESSAGE_BYTES: z.coerce.number().int().min(1024).default(65536),
+  // Heartbeat: every this many seconds the server pings each WebSocket. One that has not
+  // answered the previous ping by then is dropped (its avatar disappears for everyone).
+  // A dead link (laptop asleep, Wi-Fi gone) is noticed within 1-2 times this.
+  RT_HEARTBEAT_SECONDS: z.coerce.number().int().min(2).default(10),
 
   // --- Auth (see docs/decisions/0009-auth-sessions.md) ---
   // Secret that signs session tokens. No default: anyone who knows it can forge a login.
@@ -39,6 +43,16 @@ const configSchema = z.object({
   // (z.stringbool turns "true"/"false" strings into booleans; z.coerce.boolean would
   // turn "false" into true.)
   COOKIE_SECURE: z.stringbool().default(false),
+
+  // --- Movement ---
+  // How long the server remembers where a user stood after they left a Space. Rejoin within
+  // this time (reconnect, reload, new tab) and you are put back there instead of at spawn.
+  MOVE_RESTORE_SECONDS: z.coerce.number().int().min(0).default(300),
+
+  // --- Chat ---
+  // Rate limit per user: at most CHAT_RATE_MAX_MESSAGES lines in any CHAT_RATE_WINDOW_SECONDS.
+  CHAT_RATE_MAX_MESSAGES: z.coerce.number().int().min(1).default(5),
+  CHAT_RATE_WINDOW_SECONDS: z.coerce.number().int().min(1).default(10),
 });
 
 export type Config = z.infer<typeof configSchema>;

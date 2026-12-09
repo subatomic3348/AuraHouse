@@ -34,3 +34,28 @@ model Avatar {
   appearance Json
   updatedAt  DateTime @updatedAt
 }
+
+// Who a Space belongs to. Phase 1 only has the one WORLD Space (the Lobby); ORG and USER
+// Spaces arrive with orgs and personal rooms in Phase 2.
+enum SpaceOwnerType {
+  WORLD
+  ORG
+  USER
+}
+
+// One explorable 3D map. Its live state (who is inside, positions) is not stored here: it
+// lives in memory in a Room (src/core/room.ts). The Space spans 0..size on each axis, in
+// meters (= voxels). Phase 2 adds orgId, userId and visibility.
+model Space {
+  id        String         @id @default(uuid()) @db.Uuid
+  name      String
+  ownerType SpaceOwnerType
+  sizeX     Int
+  sizeY     Int
+  sizeZ     Int
+  // Where a newly joined avatar appears.
+  spawnX    Float
+  spawnY    Float
+  spawnZ    Float
+  createdAt DateTime       @default(now())
+}

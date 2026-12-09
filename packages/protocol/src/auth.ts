@@ -2,7 +2,7 @@
 // The server validates request bodies with these; the client will use the same schemas
 // for its forms, so both sides agree on the rules.
 import { z } from "zod";
-import { AvatarAppearance } from "./avatar";
+import { AvatarAppearance, DisplayName } from "./avatar";
 
 // Emails are compared case-insensitively, so they are stored trimmed and lowercased.
 const Email = z.string().trim().toLowerCase().pipe(z.email().max(254));
@@ -29,7 +29,7 @@ const NewPassword = z
 export const RegisterBody = z.strictObject({
   email: Email,
   password: NewPassword,
-  displayName: z.string().trim().min(1).max(32),
+  displayName: DisplayName,
 });
 export type RegisterBody = z.infer<typeof RegisterBody>;
 

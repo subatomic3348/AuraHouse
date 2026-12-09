@@ -7,28 +7,38 @@ proximity voice/video, and build together. Full design: `docs/architecture.md`
 
 ## Current phase
 
-**Phase 1: Walk together.** Login, avatar, one Space, WASD movement, see others move in
-real time, and text chat in the Space.
+**Phase 2: Orgs and gates.** Create org, invite links, roles, public/unlisted/gated
+visibility, org-owned Spaces, personal room, portals between Spaces. OAuth (Google/GitHub)
+joins email + password here. (`docs/architecture.md` sections 2 and 4.4.)
 
-Done when: two browsers, logged in as two users, see each other walk and chat.
+Done when: a non-member cannot load or even list a gated Space.
 
-- Build only: `auth`, `avatar`, `presence`/`movement`, `chat` features, plus the `Room`
-  implementation for one hard-coded Space.
-- Do not build orgs, invites, roles, gated Spaces, portals (Phase 2), voice/video/Redis
-  (Phase 3), voxel building (Phase 4) or anything from v2 (Colyseus, Rapier, Studio).
-- Art style: <!-- write your decision here: true voxels or low-poly -->
+- Not planned task by task yet: agree on the first task before building.
+- The hard-coded Lobby lookup in `presence` gives way to a `spaceId` + `canAccessSpace()`;
+  "newest tab wins" must then check every Room, not only the one being joined.
+- Do not build voice/video/Redis (Phase 3), voxel building (Phase 4), the Phase 5 extras
+  (emotes, status, notifications, moderation) or anything from v2 (Colyseus, Rapier, Studio).
+- Art style: **true voxels**. Everything (avatars included) is built from axis-aligned
+  boxes with flat colours, Minecraft-like, on the 1 m voxel grid where it makes sense.
 - When a phase ends, update this section.
 
 Phase 0 (done): monorepo, Fastify + `/api/debug/health`, Vite + React client, Postgres + Prisma
 `User` table, 3D test scene, feature registries, `/rt` WebSocket gateway with
 `debug:ping`/`debug:pong`. The `debug` feature stays as a dev tool.
 
-## Phase 1 rules
+Phase 1 (done, 2026-12-09): email + password auth with a cookie JWT (also on `/rt`), voxel
+avatars with editable name and colours, one seeded Lobby Space, WASD movement with client
+prediction + server checks, 20 Hz snapshots with interpolation, one avatar per user (newest
+tab wins), reconnects that restore your pose, a ping/pong heartbeat against ghost avatars,
+and text chat with speech bubbles. Choices summed up in `docs/decisions/0010-auth-and-netcode.md`;
+explained in `docs/guide/phase-1-quiz-explained.pdf`.
+
+## Rules from Phase 1 (still apply)
 
 Auth
 
 - Email + password, hashed with bcrypt. JWT in an httpOnly cookie; no tokens in
-  localStorage. OAuth waits for Phase 2.
+  localStorage. OAuth arrives in Phase 2 (with refresh tokens, see ADR 0009).
 - The WebSocket handshake on `/rt` reads the same cookie. No valid user = connection refused.
 - Never log passwords, hashes or tokens.
 
@@ -42,12 +52,16 @@ Realtime loop (see `docs/architecture.md` section 4.2)
 - Your own avatar moves instantly (client-side prediction); the server only corrects.
 - Tick rate, send rate, interpolation delay and walk speed live in `config.ts` / shared
   constants, never as magic numbers.
+- Dropped connections: the client reconnects with backoff and rejoins; the server pings
+  every socket (`RT_HEARTBEAT_SECONDS`) and drops silent ones, and restores a returning
+  user's last accepted pose (`MOVE_RESTORE_SECONDS`). Never trust a pose the client
+  proposes for itself.
 
 Chat
 
 - `chat:send` is validated (length limit, trimmed, not empty) and rate-limited per user,
   then broadcast to the Room as `chat:message` with sender id and server timestamp.
-- Phase 1 chat is not stored in the database.
+- Chat is not stored in the database (yet).
 
 Testing
 
@@ -139,6 +153,7 @@ Gated orgs return **404, not 403**, to non-members, at every layer.
 - `docker compose up -d`: start Postgres (`docker compose stop` to stop it)
 - `pnpm --filter server db:migrate`: apply migrations; after editing `schema.prisma`,
   add `--name <what-changed>` to create a new one
+- `pnpm --filter server db:seed`: create (or update) the Lobby Space; safe to run again
 - `pnpm --filter server db:studio`: browse and edit the database in the browser
 
 (Keep this list in sync when scripts change.)
