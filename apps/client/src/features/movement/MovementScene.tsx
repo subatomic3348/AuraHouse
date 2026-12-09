@@ -20,6 +20,7 @@ import {
   type SpaceInfo,
 } from "@aurahouse/protocol";
 import { registerAvatarAnchor } from "../../core/avatars";
+import { PALETTE, toonMaterial } from "../../core/look";
 import { send } from "../../core/net";
 import { useSessionStore } from "../../core/session";
 import { useSpaceStore } from "../../core/space";
@@ -72,9 +73,8 @@ export function MovementScene() {
 // Its top sits 1 cm below y = 0 so the debug grid lines (at y = 0) show on top of it.
 function Floor({ space }: { space: SpaceInfo }) {
   return (
-    <mesh position={[space.size.x / 2, -0.11, space.size.z / 2]}>
+    <mesh position={[space.size.x / 2, -0.11, space.size.z / 2]} material={toonMaterial(PALETTE.grass)}>
       <boxGeometry args={[space.size.x, 0.2, space.size.z]} />
-      <meshStandardMaterial color="#3b4360" />
     </mesh>
   );
 }
