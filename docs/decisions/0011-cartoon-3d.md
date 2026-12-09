@@ -41,5 +41,3 @@ cartoon 3D.
 - **Phase 4** becomes kit building: the `Chunk` model and voxel meshing in
   `architecture.md` are dropped in favour of placed objects (catalog id, grid position, turn,
   colour).
-- **To update later:** `docs/architecture.md` still says "voxel" in its intro, glossary,
-  Phase 4 row, data model and open questions.
