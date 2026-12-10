@@ -66,8 +66,8 @@ Every surface uses three.js `MeshToonMaterial` with one shared 3-step gradient m
 
 - **Toon ramp.** One 3×1 gradient texture with nearest filtering: dark 43%, mid 74%, light 100%. All toon materials share it.
 - **Outlines.** A back-face copy of the mesh, scaled up 3–6% for small parts and 1–2% for large ones, in `#221A2E` (deep plum, never pure black). Skip outlines on tiny details like eyes and flowers.
-- **Sun.** One directional light, warm white `#FFF4E0`, intensity 0.85, from high and to the side. It never moves within a Space.
-- **Sky fill.** Hemisphere light, sky `#E8F4FF`, ground `#6A7A4A`, intensity 0.65, so shadows stay coloured, not grey.
+- **Sun.** One directional light, warm white `#FFF4E0`, intensity 1.8, from high and to the side. It never moves within a Space.
+- **Sky fill.** Hemisphere light, sky `#E8F4FF`, ground `#6A7A4A`, intensity 1.35, so shadows stay coloured, not grey.
 - **Shadows.** Soft shadow map, 2048 px on desktop and 1024 px on phones, only around the camera.
 - **Glow.** Lamps and screens use unlit `MeshBasicMaterial` so they look lit. Add a small point light only for one or two hero lamps.
 - **No post-processing in v1.** Bloom or ambient occlusion can come in Phase 5 behind a quality setting.

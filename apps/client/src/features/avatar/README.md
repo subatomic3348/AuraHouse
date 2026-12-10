@@ -8,7 +8,8 @@ Change how you look, and see others change theirs live.
   `UpdateAvatarBody` schema first (instant feedback), then sent with `PUT /api/avatar`
   (`apiPut` in `core/api.ts`). Server problems (`issues` of a 400) are listed in the form.
   On success, `setMyLooks` (`core/session.ts`) updates our own copy, so our avatar, its name
-  tag and the "Signed in as" bar change at once. The head colour is kept as it is.
+  tag and the "Signed in as" bar change at once. The head colour is kept as it is but no longer drawn: skin and hair colours come from a
+  hash of the user id (`core/look/avatarColors.ts`); the preview shows them.
 - `onMessage`: `avatar:update` → `setLooks` in core's looks store (`core/looks.ts`). The
   names list (presence) and the other avatars + name tags (movement) read that store.
 

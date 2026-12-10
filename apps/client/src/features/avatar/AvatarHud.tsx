@@ -10,7 +10,7 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { AvatarLooks, UpdateAvatarBody } from "@aurahouse/protocol";
 import { ApiError, apiPut } from "../../core/api";
-import { CLOTHING_COLORS, nearestColor, SKIN } from "../../core/look";
+import { avatarColorsFor, CLOTHING_COLORS, nearestColor } from "../../core/look";
 import { setMyLooks, useSessionStore } from "../../core/session";
 
 // The body colours you can pick: the palette's clothing colours (docs/art-style.md).
@@ -77,7 +77,8 @@ export function AvatarHud() {
   // An older look may hold a colour from before the palette; show the nearest palette one,
   // the same colour the 3D avatar is drawn in.
   const body = nearestColor(draft.appearance.bodyColor, SWATCHES);
-  const head = nearestColor(draft.appearance.headColor, SKIN);
+  // Skin and hair come from your user id (core/look/avatarColors.ts), not from the form.
+  const { skin, hair } = avatarColorsFor(me.user.id);
 
   return (
     <form onSubmit={onSave} style={styles.panel}>
@@ -115,7 +116,7 @@ export function AvatarHud() {
       {/* Preview: a tiny head over a body, with the name as it will show. */}
       <div style={styles.preview}>
         <div>
-          <div style={{ ...styles.previewHead, background: head }} />
+          <div style={{ ...styles.previewHead, background: skin, borderTop: `5px solid ${hair}` }} />
           <div style={{ ...styles.previewBody, background: body }} />
         </div>
         <span>{draft.displayName.trim() || "…"}</span>

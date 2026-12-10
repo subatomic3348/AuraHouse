@@ -20,7 +20,7 @@ import {
   type SpaceInfo,
 } from "@aurahouse/protocol";
 import { registerAvatarAnchor } from "../../core/avatars";
-import { PALETTE, toonMaterial } from "../../core/look";
+import { PALETTE, toonMaterial, ToonAvatar, type WalkCycle } from "../../core/look";
 import { send } from "../../core/net";
 import { useSessionStore } from "../../core/session";
 import { useSpaceStore } from "../../core/space";
@@ -42,7 +42,7 @@ import { clearRemotes } from "./remotes";
 import { RemotePlayers } from "./RemotePlayers";
 import { useKeys } from "./useKeys";
 import { useFollowCamera } from "./useFollowCamera";
-import { stepWalkCycle, ToonAvatar, type WalkCycle } from "./ToonAvatar";
+import { stepWalkCycle } from "./walkCycle";
 
 // Seconds between two movement:update messages (1/15 s ≈ 67 ms).
 const SEND_INTERVAL = 1 / MOVE_SEND_RATE_HZ;
@@ -51,6 +51,7 @@ export function MovementScene() {
   const space = useSpaceStore((s) => s.space);
   const appearance = useSessionStore((s) => s.me?.avatar.appearance);
   const displayName = useSessionStore((s) => s.me?.user.displayName);
+  const userId = useSessionStore((s) => s.me?.user.id);
   const spaceId = space?.id;
 
   // When we leave this Space (or the connection drops, which clears it), forget the other
@@ -59,14 +60,14 @@ export function MovementScene() {
   useEffect(() => () => clearRemotes(), [spaceId]);
 
   // Nothing to walk on until we have joined a Space.
-  if (!space || !appearance || displayName === undefined) return null;
+  if (!space || !appearance || displayName === undefined || !userId) return null;
 
   // key={space.id}: if we ever end up in another Space, React throws the old LocalPlayer
   // away and makes a fresh one, so all its refs start again at the new spawn point.
   return (
     <>
       <Floor space={space} />
-      <LocalPlayer key={space.id} space={space} appearance={appearance} displayName={displayName} />
+      <LocalPlayer key={space.id} space={space} userId={userId} appearance={appearance} displayName={displayName} />
       <RemotePlayers />
     </>
   );
@@ -82,9 +83,9 @@ function Floor({ space }: { space: SpaceInfo }) {
   );
 }
 
-type LocalPlayerProps = { space: SpaceInfo; appearance: AvatarAppearance; displayName: string };
+type LocalPlayerProps = { space: SpaceInfo; userId: string; appearance: AvatarAppearance; displayName: string };
 
-function LocalPlayer({ space, appearance, displayName }: LocalPlayerProps) {
+function LocalPlayer({ space, userId, appearance, displayName }: LocalPlayerProps) {
   const keys = useKeys();
   // Where Q / E and the wheel want the camera (target yaw and distance).
   const cameraTargets = useFollowCamera();
@@ -257,7 +258,7 @@ function LocalPlayer({ space, appearance, displayName }: LocalPlayerProps) {
 
   return (
     <group ref={avatar} position={[space.spawn.x, space.spawn.y, space.spawn.z]}>
-      <ToonAvatar appearance={appearance} walk={walk} />
+      <ToonAvatar userId={userId} appearance={appearance} walk={walk} />
       <NameTag name={displayName} />
     </group>
   );

@@ -17,8 +17,10 @@ export function FeatureHost({ features }: { features: ClientFeature[] }) {
     <>
       <div style={{ position: "fixed", inset: 0 }}>
         {/* Canvas creates the scene, a camera, the WebGL renderer and the render loop.
-            The camera's lens and position are set by the movement feature (follow camera). */}
-        <Canvas camera={{ position: [6, 5, 8] }}>
+            The camera's lens and position are set by the movement feature (follow camera).
+            `flat` turns off the film-style colour filter (tone mapping) R3F adds by default,
+            so palette colours show as they are. */}
+        <Canvas flat camera={{ position: [6, 5, 8] }}>
           <color attach="background" args={[PALETTE.sky]} />
           {/* The "stage" every feature shares (sun + sky fill, see core/look/Lights.tsx),
               so a feature can be removed without the scene going dark. */}

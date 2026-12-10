@@ -10,11 +10,12 @@ the past, sliding smoothly between them (interpolation).
   One `useFrame` loop does the per-frame work: keys → camera-relative direction → speed ×
   dt → clamp to the floor bounds → facing, limb swing, follow camera → every 1/15 s, send
   the pose if it changed. A pending server correction is applied at the start of a frame.
-- `ToonAvatar`: the toon-shaded avatar placeholder (sphere head, pear-shaped body, outlines;
-  see `docs/art-style.md`). Colours are snapped to the palette. Yours is coloured from
-  `me.avatar.appearance` in core's session store, the others from core's looks store
-  (`core/looks.ts`, filled by presence, updated by the avatar feature; grey until known).
-  `stepWalkCycle` swings the limbs by distance walked; used for every avatar.
+- Avatars are drawn with core's `ToonAvatar` (`core/look/ToonAvatar.tsx`: spheres and
+  cylinders, hair, outlines, idle breathing). Skin and hair come from a hash of the user
+  id; the shirt is the chosen body colour snapped to the palette. Yours gets its user id and
+  appearance from core's session store, the others from core's looks store (`core/looks.ts`,
+  filled by presence, updated by the avatar feature; grey until known).
+- `walkCycle.ts`: `stepWalkCycle` swings the limbs by distance walked; used for every avatar.
 - `remotes.ts`: the other players. `applySnapshot` adds each pose to a per-player buffer
   stamped with the server's `time`; `sampleRemote` gives the pose at any moment by
   interpolating between the two samples around it. Render time = now (in server time, via

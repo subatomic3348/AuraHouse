@@ -10,11 +10,12 @@ import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
 import { registerAvatarAnchor } from "../../core/avatars";
+import { ToonAvatar, type WalkCycle } from "../../core/look";
 import { UNKNOWN_LOOKS, useLooksStore } from "../../core/looks";
 import { MAX_FRAME_DT } from "./config";
 import { NameTag } from "./NameTag";
 import { remoteRenderTime, sampleRemote, useRemoteStore, type MutablePose } from "./remotes";
-import { stepWalkCycle, ToonAvatar, type WalkCycle } from "./ToonAvatar";
+import { stepWalkCycle } from "./walkCycle";
 
 export function RemotePlayers() {
   const players = useRemoteStore((s) => s.players);
@@ -63,7 +64,7 @@ function RemotePlayer({ id }: { id: string }) {
 
   return (
     <group ref={group}>
-      <ToonAvatar appearance={looks.appearance} walk={walk} />
+      <ToonAvatar userId={looks.userId} appearance={looks.appearance} walk={walk} />
       <NameTag name={looks.displayName} />
     </group>
   );

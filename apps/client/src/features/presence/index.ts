@@ -1,15 +1,15 @@
 // Presence feature: who is in the Space with you. The HUD asks to join the Lobby once the
 // realtime connection is open; onMessage keeps the member list up to date.
-import { PresenceServerMessage, type AvatarLooks, type PresenceMember } from "@aurahouse/protocol";
+import { PresenceServerMessage, type PresenceMember } from "@aurahouse/protocol";
 import type { ClientFeature } from "../../core/feature";
-import { removeLooks, resetLooks, setLooks } from "../../core/looks";
+import { removeLooks, resetLooks, setLooks, type MemberLooks } from "../../core/looks";
 import { useSpaceStore } from "../../core/space";
 import { PresenceHud } from "./PresenceHud";
 import { usePresenceStore } from "./store";
 
-// The part of a member that goes into core's looks store.
-function looksOf(m: PresenceMember): AvatarLooks {
-  return { displayName: m.displayName, appearance: m.appearance };
+// The part of a member that goes into core's looks store (userId picks skin and hair).
+function looksOf(m: PresenceMember): MemberLooks {
+  return { userId: m.userId, displayName: m.displayName, appearance: m.appearance };
 }
 
 export const presence: ClientFeature = {

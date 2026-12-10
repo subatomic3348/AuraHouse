@@ -6,8 +6,10 @@
 //   faces pointing down with the ground colour. Shadowed sides stay coloured, not grey.
 import { LIGHT } from "./palette";
 
-const SUN_INTENSITY = 0.85;
-const SKY_FILL_INTENSITY = 0.65;
+// three.js divides light by π (≈ 3.14) when it hits a surface, so a total of about π shows
+// a fully lit surface in exactly its palette colour. More would wash it out to white.
+const SUN_INTENSITY = 1.8;
+const SKY_FILL_INTENSITY = 1.35;
 
 export function Lights() {
   return (

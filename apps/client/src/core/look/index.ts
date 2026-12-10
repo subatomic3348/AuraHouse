@@ -4,3 +4,5 @@ export { PALETTE, SKIN, HAIR, CLOTHING, CLOTHING_COLORS, UI, LIGHT, nearestColor
 export { TOON_GRADIENT, toonMaterial } from "./toon";
 export { Outline } from "./Outline";
 export { Lights } from "./Lights";
+export { avatarColorsFor, hashString, type AvatarColors } from "./avatarColors";
+export { ToonAvatar, type WalkCycle } from "./ToonAvatar";
