@@ -16,6 +16,15 @@ Style pillars:
 
 References for mood (not to copy): Clash of Clans and Clash Royale for chunky shapes and camera, Animal Crossing for warmth, and the free KayKit and Quaternius packs for model complexity.
 
+## Reference image
+
+![The Lobby from the default camera at the end of Phase 1](reference/phase-1-default-camera.png)
+
+`reference/phase-1-default-camera.png` is the Lobby (32 × 32 m) from the default camera
+(FOV 30°, pitch 50°, yaw 45°, 18 m), at the end of Phase 1. Every Phase 2 visual should look
+like it belongs in this picture: same light, same outline weight, same palette. (Name tags
+and chat bubbles are page elements on top of the 3D view, so they are not in it.)
+
 ## Camera and world scale
 
 The camera is a raised, angled perspective camera that follows your avatar; players can turn it in 90° steps and zoom. Dragging can tilt it briefly to look ahead, but it always springs back to the resting angle.
