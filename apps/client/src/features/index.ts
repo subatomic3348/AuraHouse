@@ -6,5 +6,6 @@ import { chat } from "./chat";
 import { debug } from "./debug";
 import { movement } from "./movement";
 import { presence } from "./presence";
+import { world } from "./world";
 
-export const features: ClientFeature[] = [debug, presence, movement, avatar, chat];
+export const features: ClientFeature[] = [debug, presence, world, movement, avatar, chat];

@@ -6,7 +6,8 @@ correct an impossible move. Everyone else is drawn from the server's snapshots, 
 the past, sliding smoothly between them (interpolation).
 
 - `SceneLayer` (`MovementScene`): waits until core's `useSpaceStore` has a Space (written by
-  presence), then draws the floor (0..size) and your avatar at the Space's spawn point.
+  presence), then draws your avatar at the Space's spawn point. (The ground you see is drawn
+  by the world feature.)
   One `useFrame` loop does the per-frame work: keys → camera-relative direction → speed ×
   dt → clamp to the floor bounds → facing, limb swing, follow camera → every 1/15 s, send
   the pose if it changed. A pending server correction is applied at the start of a frame.

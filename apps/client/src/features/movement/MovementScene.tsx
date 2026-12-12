@@ -20,7 +20,7 @@ import {
   type SpaceInfo,
 } from "@aurahouse/protocol";
 import { registerAvatarAnchor } from "../../core/avatars";
-import { PALETTE, toonMaterial, ToonAvatar, type WalkCycle } from "../../core/look";
+import { ToonAvatar, type WalkCycle } from "../../core/look";
 import { send } from "../../core/net";
 import { useSessionStore } from "../../core/session";
 import { useSpaceStore } from "../../core/space";
@@ -66,20 +66,9 @@ export function MovementScene() {
   // away and makes a fresh one, so all its refs start again at the new spawn point.
   return (
     <>
-      <Floor space={space} />
       <LocalPlayer key={space.id} space={space} userId={userId} appearance={appearance} displayName={displayName} />
       <RemotePlayers />
     </>
-  );
-}
-
-// The walkable area, 0..size on x and z, drawn as a thin slab so you can see the bounds.
-// Its top sits 1 cm below y = 0 so the debug grid lines (at y = 0) show on top of it.
-function Floor({ space }: { space: SpaceInfo }) {
-  return (
-    <mesh position={[space.size.x / 2, -0.11, space.size.z / 2]} material={toonMaterial(PALETTE.grass)}>
-      <boxGeometry args={[space.size.x, 0.2, space.size.z]} />
-    </mesh>
   );
 }
 

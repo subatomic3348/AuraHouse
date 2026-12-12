@@ -1,0 +1,7 @@
+{
+  "kit": "plaza",
+  "pieces": [
+    { "id": "plaza_bench", "file": null, "gridSize": [2, 1], "colorSlots": ["wood", "stone"], "phase": 1 },
+    { "id": "plaza_lamp_post", "file": null, "gridSize": [1, 1], "colorSlots": ["charcoal", "lampGlow"], "phase": 1 }
+  ]
+}
