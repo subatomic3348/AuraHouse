@@ -3,6 +3,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import "./core/fonts.css";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {

@@ -10,11 +10,16 @@ Change how you look, and see others change theirs live.
   On success, `setMyLooks` (`core/session.ts`) updates our own copy, so our avatar, its name
   tag and the "Signed in as" bar change at once. The head colour is kept as it is but no longer drawn: skin and hair colours come from a
   hash of the user id (`core/look/avatarColors.ts`); the preview shows them.
+- `SceneLayer` (`NameTags`): a name tag over every avatar, yours included, for everyone in
+  core's looks store. A drei `<Html>` label (a DOM `<div>` that follows a 3D point, so it is
+  crisp and faces the camera): a dark pill with white Fredoka text, at core's
+  `NAME_TAG_HEIGHT`. Movement draws the avatars; core's `FollowAvatar` keeps each tag on its
+  avatar, so this feature never imports movement.
 - `onMessage`: `avatar:update` → `setLooks` in core's looks store (`core/looks.ts`). The
-  names list (presence) and the other avatars + name tags (movement) read that store.
+  names list (presence), the avatars (movement) and the name tags read that store.
 
 Removing this feature from the registry: the app still runs; looks just stop updating
-live (they are still correct after a reload).
+live (they are still correct after a reload), and the name tags are gone.
 
 ## HTTP
 

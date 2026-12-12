@@ -1,0 +1,19 @@
+/* The two fonts of the UI (docs/art-style.md, "UI and HUD style"), served from
+   public/fonts. Both are "variable" fonts: one file holds every weight, so a single
+   @font-face covers bold, semi-bold and regular. Licences: public/fonts/*-OFL.txt.
+
+   font-display: swap shows the text in a fallback font straight away and swaps to ours
+   once the file has arrived, instead of showing nothing while it loads. */
+@font-face {
+  font-family: "Fredoka";
+  src: url("/fonts/Fredoka.ttf") format("truetype");
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Nunito";
+  src: url("/fonts/Nunito.ttf") format("truetype");
+  font-weight: 200 1000;
+  font-display: swap;
+}

@@ -24,14 +24,12 @@ the past, sliding smoothly between them (interpolation).
   still) a copy of the last pose is inserted one tick before the new one, so a walk starts
   smoothly instead of jumping. Only the list of players (which ids exist) is in a
   Zustand store (`useRemoteStore`); poses are plain module data.
-- `NameTag`: the name above an avatar (yours from the session store, the others from the
-  looks store). A drei `<Html>` label: a DOM `<div>` that follows a 3D point, so it is
-  crisp, faces the camera and needs no font file. Height in `config.ts` (`NAME_TAG_HEIGHT`).
-- `RemotePlayers`: one `ToonAvatar` + `NameTag` per remote player, placed every frame from
+- `RemotePlayers`: one `ToonAvatar` per remote player, placed every frame from
   `sampleRemote`. Remotes are cleared when the Space changes or the connection drops.
 - **Anchors**: every avatar's `<group>` (yours under `selfId` from core's `useSpaceStore`,
   the others under their member id) is registered in core's `core/avatars.ts`, so other
-  features can attach things to it (chat's speech bubbles) without importing movement.
+  features can attach things to it (avatar's name tags, chat's speech bubbles) without
+  importing movement.
 - `math.ts`: `clamp`, `damp`, `wrapAngle`, `turnTowards`, `lerp`, shared by all of the above.
 - `useKeys`: held keys (`KeyboardEvent.code`) in a ref. Ignored while typing in a text field.
 - `useFollowCamera`: Q / E turn the camera 90° around the avatar, left-drag turns it freely

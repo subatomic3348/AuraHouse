@@ -10,6 +10,10 @@
 // readers copy its position each frame (`anchor.getWorldPosition(...)`).
 import type { Object3D } from "three";
 
+// Height of the name tag's centre above an avatar's feet, in metres. The avatar is 1.9 m
+// tall, so this leaves a small gap above its head. Speech bubbles hang just above it.
+export const NAME_TAG_HEIGHT = 2.25;
+
 const anchors = new Map<string, Object3D>();
 
 // Movement calls this when an avatar appears. Returns the function that removes it again, so

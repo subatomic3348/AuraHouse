@@ -36,7 +36,6 @@ import {
   TURN_SHARPNESS,
 } from "./config";
 import { takeCorrection } from "./corrections";
-import { NameTag } from "./NameTag";
 import { clamp, damp, turnTowards, wrapAngle } from "./math";
 import { clearRemotes } from "./remotes";
 import { RemotePlayers } from "./RemotePlayers";
@@ -50,7 +49,6 @@ const SEND_INTERVAL = 1 / MOVE_SEND_RATE_HZ;
 export function MovementScene() {
   const space = useSpaceStore((s) => s.space);
   const appearance = useSessionStore((s) => s.me?.avatar.appearance);
-  const displayName = useSessionStore((s) => s.me?.user.displayName);
   const userId = useSessionStore((s) => s.me?.user.id);
   const spaceId = space?.id;
 
@@ -60,21 +58,21 @@ export function MovementScene() {
   useEffect(() => () => clearRemotes(), [spaceId]);
 
   // Nothing to walk on until we have joined a Space.
-  if (!space || !appearance || displayName === undefined || !userId) return null;
+  if (!space || !appearance || !userId) return null;
 
   // key={space.id}: if we ever end up in another Space, React throws the old LocalPlayer
   // away and makes a fresh one, so all its refs start again at the new spawn point.
   return (
     <>
-      <LocalPlayer key={space.id} space={space} userId={userId} appearance={appearance} displayName={displayName} />
+      <LocalPlayer key={space.id} space={space} userId={userId} appearance={appearance} />
       <RemotePlayers />
     </>
   );
 }
 
-type LocalPlayerProps = { space: SpaceInfo; userId: string; appearance: AvatarAppearance; displayName: string };
+type LocalPlayerProps = { space: SpaceInfo; userId: string; appearance: AvatarAppearance };
 
-function LocalPlayer({ space, userId, appearance, displayName }: LocalPlayerProps) {
+function LocalPlayer({ space, userId, appearance }: LocalPlayerProps) {
   const keys = useKeys();
   // Where Q / E and the wheel want the camera (target yaw and distance).
   const cameraTargets = useFollowCamera();
@@ -248,7 +246,6 @@ function LocalPlayer({ space, userId, appearance, displayName }: LocalPlayerProp
   return (
     <group ref={avatar} position={[space.spawn.x, space.spawn.y, space.spawn.z]}>
       <ToonAvatar userId={userId} appearance={appearance} walk={walk} />
-      <NameTag name={displayName} />
     </group>
   );
 }

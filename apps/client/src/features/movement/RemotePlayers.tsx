@@ -13,7 +13,6 @@ import { registerAvatarAnchor } from "../../core/avatars";
 import { ToonAvatar, type WalkCycle } from "../../core/look";
 import { UNKNOWN_LOOKS, useLooksStore } from "../../core/looks";
 import { MAX_FRAME_DT } from "./config";
-import { NameTag } from "./NameTag";
 import { remoteRenderTime, sampleRemote, useRemoteStore, type MutablePose } from "./remotes";
 import { stepWalkCycle } from "./walkCycle";
 
@@ -65,7 +64,6 @@ function RemotePlayer({ id }: { id: string }) {
   return (
     <group ref={group}>
       <ToonAvatar userId={looks.userId} appearance={looks.appearance} walk={walk} />
-      <NameTag name={looks.displayName} />
     </group>
   );
 }

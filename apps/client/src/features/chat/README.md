@@ -12,20 +12,21 @@ Text chat with everyone in the current Space.
   - Our own line is not added on send: it shows up when the server's `chat:message` comes
     back, so all screens show the same line with the same server time.
   - Disabled ("Connecting…") while the realtime connection is not open.
-- `SceneLayer` (`ChatBubbles`): a white speech bubble over the sender's head (yours too) for
-  `CHAT_BUBBLE_MS` (5 s). One per person: a new line replaces the old bubble and restarts
-  the timer. The avatars are drawn by movement, so each bubble finds its avatar in core's
-  anchor registry (`core/avatars.ts`) by the message's `memberId` and copies its position
-  every frame; no avatar drawn = bubble hidden. A drei `<Html>` label hung at the name tag's
-  height (`BUBBLE_HEIGHT`) and lifted `BUBBLE_LIFT_PX` above it with CSS, so long lines wrap
-  (at `BUBBLE_MAX_WIDTH_PX`) and grow upwards. All bubbles are cleared when the Space changes
-  or the connection drops.
+- `SceneLayer` (`ChatBubbles`): a speech bubble over the sender's head (yours too) for
+  `CHAT_BUBBLE_MS` (6 s): a white pill with a dark outline, a tail and Nunito text. It pops in
+  (`BUBBLE_POP_MS`) and fades out over the last `BUBBLE_FADE_MS`. One per person: a new line
+  replaces the old bubble and restarts the timer. The avatars are drawn by movement, so each
+  bubble is wrapped in core's `FollowAvatar`, which finds the avatar by the message's
+  `memberId` and keeps the bubble on it; no avatar drawn = no bubble. A drei `<Html>` label
+  hung at core's `NAME_TAG_HEIGHT` and lifted `BUBBLE_LIFT_PX` above the tag with CSS, so long
+  lines wrap (at `BUBBLE_MAX_WIDTH_PX`) and grow upwards. All bubbles are cleared when the
+  Space changes or the connection drops.
 - **WASD while typing**: movement's `useKeys` ignores key presses aimed at a text field, so
   typing never moves the avatar. Chat does not need to tell movement anything.
 - `store.ts`: `useChatStore` (the lines, a short notice, the bubbles). `addMessage` keeps the
   log at `CHAT_LOG_MAX`; `showNotice` shows a line under the input for `CHAT_NOTICE_MS`;
   `showBubble` / `clearBubbles` manage the bubbles and their timers.
-- `config.ts`: client-only numbers (log size, notice time, bubble time, height and width).
+- `config.ts`: client-only numbers (log size, notice time, bubble time, animation, lift and width).
 
 The log is only in memory: a reload empties it (Phase 1 chat is not stored).
 
