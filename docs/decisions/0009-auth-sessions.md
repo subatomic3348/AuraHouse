@@ -21,8 +21,8 @@ scripts can read them (localStorage).
   reuse `verifySession()` from `core/auth.ts`.
 - **@fastify/cookie** (official Fastify plugin) reads the `Cookie` header and sets
   `Set-Cookie`. The cookie is `httpOnly` (scripts can't read it), `SameSite=Lax` (not sent
-  on cross-site form posts), `Path=/`, and `Secure` when `COOKIE_SECURE=true` (production,
-  HTTPS).
+  on cross-site form posts), `Path=/`, and `Secure` when `NODE_ENV=production` (HTTPS), so
+  it can't be forgotten; off in dev, where phones on the Wi-Fi use plain http.
 - **One token, no refresh token yet.** The architecture's checklist asks for short-lived
   JWTs plus a refresh token; that comes with OAuth in Phase 2. Until then logout only
   deletes the cookie; a stolen token stays valid until it expires.

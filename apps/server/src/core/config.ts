@@ -39,10 +39,6 @@ const configSchema = z.object({
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).default(168),
   // bcrypt cost: each +1 doubles the time to hash (and to brute-force) a password.
   BCRYPT_ROUNDS: z.coerce.number().int().min(10).max(15).default(12),
-  // Send the session cookie only over HTTPS. Must be true in production.
-  // (z.stringbool turns "true"/"false" strings into booleans; z.coerce.boolean would
-  // turn "false" into true.)
-  COOKIE_SECURE: z.stringbool().default(false),
 
   // --- Movement ---
   // How long the server remembers where a user stood after they left a Space. Rejoin within

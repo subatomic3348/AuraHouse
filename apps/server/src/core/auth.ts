@@ -45,7 +45,10 @@ export function createSessions(config: Config) {
   const cookieOptions = {
     httpOnly: true, // page JavaScript can't read it, so an XSS bug can't steal it
     sameSite: "lax", // not sent with requests that other sites trigger (CSRF protection)
-    secure: config.COOKIE_SECURE, // HTTPS only, in production
+    // Secure = the browser only sends it over HTTPS. On in production, where we have HTTPS;
+    // off in dev, where a phone on the Wi-Fi reaches us over plain http and would never send
+    // it. Tied to NODE_ENV so it can't be forgotten.
+    secure: config.NODE_ENV === "production",
     path: "/",
   } as const;
 

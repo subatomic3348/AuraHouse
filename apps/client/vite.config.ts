@@ -12,6 +12,10 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     server: {
+      // true = listen on every network address of this computer, not only 127.0.0.1, so a
+      // phone on the same Wi-Fi can open http://<this computer's IP>:5173. The phone only
+      // talks to Vite; Vite forwards /api and /rt to the server, which stays private.
+      host: true,
       proxy: {
         "/api": { target: serverUrl },
         // ws: true also forwards WebSocket upgrades (used by the realtime layer later).

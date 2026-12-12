@@ -2,7 +2,8 @@
 
 Phase 0 checks that the stack is wired up correctly.
 
-- `SceneLayer` (`DebugScene`): an FPS counter.
+- `SceneLayer` (`DebugScene`): an FPS counter, only under `pnpm dev`. On a phone, aim for 60
+  (docs/art-style.md, "Phone performance budget").
 - `HudLayer` (`DebugHud`) shows two panels:
   - `StatusPanel`: polls `GET /api/debug/health` every 5 s and shows whether the server
     and the database are up.

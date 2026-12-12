@@ -32,11 +32,18 @@ pnpm dev               # starts the server (port 3000) and the client (port 5173
 
 Open <http://localhost:5173>. You should see:
 
-- a grid floor with a few blocks (drag to rotate, scroll to zoom) and an FPS counter;
+- a login screen, then the starter plaza with your avatar, and an FPS counter (dev only);
 - a green **Server OK · Database OK** panel (it turns amber if you `docker compose stop`);
 - a green **Realtime connected** panel with a **Send ping** button that shows the round-trip time.
 
 The health check is also at <http://localhost:5173/api/debug/health>.
+
+### On a phone
+
+The dev server also listens on your Wi-Fi. Find this computer's address (`ip -4 addr`,
+e.g. `192.168.1.77`) and open `http://192.168.1.77:5173` on a phone on the same Wi-Fi
+(plain `http`, the login cookie is only `Secure` in production). If it doesn't load, the
+firewall may be blocking it: `sudo ufw allow from 192.168.1.0/24 to any port 5173 proto tcp`.
 
 ## Everyday commands
 
